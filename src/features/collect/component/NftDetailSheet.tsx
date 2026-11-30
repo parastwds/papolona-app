@@ -5,7 +5,7 @@ import { X } from 'lucide-react-native';
 import AppBottomModal from '@/components/AppBottomModal';
 import AppButton from '@/components/AppButton';
 import { formatPrice, type Listing, type NftSeries } from '@/services/session';
-import { rarityOf, readingLevelOf } from '@/features/series/artworks';
+import { readingLevelOf, tierOf } from '@/features/series/artworks';
 import EmblemSet from '@/features/series/component/EmblemSet';
 import RarityMark from '@/features/series/component/RarityMark';
 import { font, hp } from '@/utils/responsive';
@@ -111,9 +111,9 @@ const NftDetailSheet = ({
     <AppBottomModal visible onClose={onClose}>
       <View style={styles.head}>
         <View style={styles.titleRow}>
-          <RarityMark rarity={series.rarity} size={14} />
+          <RarityMark rarity={series.rarity} length={series.length} size={14} />
           <Text accessibilityRole="header" style={styles.title}>
-            {`${rarityOf(series.rarity).label} NFT`}
+            {`${tierOf(series).label} NFT`}
           </Text>
         </View>
         <Pressable

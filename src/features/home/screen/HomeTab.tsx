@@ -16,11 +16,7 @@ import TabBackground from '@/components/TabBackground';
 import CustomHeader from '@/components/CustomHeader';
 import { RootStackParamList, RootTabParamList } from '@/navigation/types';
 import { useWall } from '@/services/queries';
-import {
-  artworkFor,
-  rarityOf,
-  readingLevelOf,
-} from '@/features/series/artworks';
+import { artworkFor, readingLevelOf, tierOf } from '@/features/series/artworks';
 import EmblemSet from '@/features/series/component/EmblemSet';
 import MembershipProgress from '../component/MembershipProgress';
 import CreatorNudge from '../component/CreatorNudge';
@@ -67,11 +63,12 @@ const HomeTab = () => {
   const artworkKey =
     tile?.artworkKey ?? FALLBACK_EMBLEMS[today % FALLBACK_EMBLEMS.length];
   // Named by its level ("Level three reading by Theo W.").
-  const emblemTitle = tile
-    ? `${readingLevelOf(tile.rarity)?.name ?? rarityOf(tile.rarity).label} by ${
-        tile.creator?.name ?? tile.owner.name
-      }`
+  // Named by its level, its maker set apart, smaller ("Level three reading" / "by Theo W.").
+  const emblemName = tile
+    ? readingLevelOf(tile.rarity)?.name ?? tierOf(tile).label
     : 'What are you noticing?';
+  const emblemBy = tile ? `by ${tile.creator?.name ?? tile.owner.name}` : null;
+  const emblemTitle = emblemBy ? `${emblemName} ${emblemBy}` : emblemName;
   const emblemCaption = wall.isPending && !tile
     ? 'Loading today’s Papolona…'
     : 'Papolona of the day';
@@ -124,7 +121,8 @@ const HomeTab = () => {
             )}
           </View>
           <Text style={styles.artworkTitle} numberOfLines={2}>
-            {emblemTitle}
+            {emblemName}
+            {emblemBy ? <Text style={styles.artworkBy}>{` ${emblemBy}`}</Text> : null}
           </Text>
           <Text style={styles.artworkMeta} numberOfLines={2}>
             {emblemCaption}
@@ -190,6 +188,8 @@ const styles = StyleSheet.create({
   // The emblem whole, with room around it, on black like the Gallery's.
   emblem: { flex: 1, margin: '8%' },
   setWrap: { flex: 1, justifyContent: 'center', padding: '4%' },
+  // The maker, after the level: smaller and grey, as the client asked.
+  artworkBy: { color: '#979C8F', fontSize: font(16) },
   artworkTitle: {
     marginTop: hp(12),
     color: '#F1EEE0',

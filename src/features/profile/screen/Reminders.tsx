@@ -29,7 +29,8 @@ import {
 import AppMenuItem from '../component/AppMenuItem';
 import RecentNotifications from '../component/RecentNotifications';
 import ProfileAccessRequests from '@/features/members/component/ProfileAccessRequests';
-import { useProfileAccessRequests } from '@/services/queries';
+import OffersPanel from '@/features/offers/component/OffersPanel';
+import { useOffers, useProfileAccessRequests } from '@/services/queries';
 import ProfileSubScreen, {
   ComingSoon,
   GUTTER,
@@ -69,6 +70,8 @@ const Reminders = () => {
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const accessRequests = useProfileAccessRequests();
+  // Offers on the user's NFTs, and their own.
+  const offers = useOffers();
   const user = useCurrentUser();
   const reminders = useReminders();
   const zone = useSyncTimeZone();
@@ -208,6 +211,11 @@ const Reminders = () => {
         />
       }
     >
+      {offers.data?.received.length || offers.data?.sent.length ? (
+        <SubSection title="Offers" bleed>
+          <OffersPanel />
+        </SubSection>
+      ) : null}
       {accessRequests.data?.length ? (
         <SubSection title="Requests to see your profile" bleed>
           <ProfileAccessRequests />

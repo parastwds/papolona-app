@@ -29,9 +29,10 @@ import {
   type Membership,
   type Purchase,
 } from '@/services/session';
-import { rarityOf } from '@/features/series/artworks';
+import { tierOf } from '@/features/series/artworks';
 import MembershipPicker from '@/features/membership/component/MembershipPicker';
 import MembershipTerms from '@/features/membership/component/MembershipTerms';
+import CreativeInvestor from '@/features/membership/component/CreativeInvestor';
 import { font, hp, wp } from '@/utils/responsive';
 import ProfileSubScreen, {
   SubSection,
@@ -163,7 +164,7 @@ const formatDate = (iso: string) =>
 
 /** What a purchase was, in words: "Dozen NFT, bought from Rey R.". */
 const describe = (p: Purchase) => {
-  const label = p.series ? rarityOf(p.series.rarity).label : '';
+  const label = p.series ? tierOf(p.series).label : '';
   switch (p.purpose) {
     case 'nft_purchase':
       return {
@@ -209,7 +210,8 @@ const PurchaseRow = ({ purchase }: { purchase: Purchase }) => {
       ? Gem
       : purchase.purpose === 'donation'
       ? Heart
-      : purchase.purpose === 'wallet_deposit' || purchase.purpose === 'penny_pack'
+      : purchase.purpose === 'wallet_deposit' ||
+        purchase.purpose === 'penny_pack'
       ? Wallet
       : BadgeCheck;
   return (
@@ -286,11 +288,31 @@ const PurchaseList = () => {
  * Membership & purchases, from the Profile tab: the member's membership, with switching, and everything
  * they paid for (memberships, the package, NFT conversions, NFTs bought).
  */
+/** Creative Investor, for members: their status, or the ways to become one. */
+const CreativeInvestorSection = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const membership = useMembership();
+  const status = membership.data?.isMember
+    ? membership.data.creativeInvestor
+    : undefined;
+  if (!status) return null;
+  return (
+    <SubSection title="Creative Investor">
+      <CreativeInvestor
+        status={status}
+        onDonate={() => navigation.navigate(SCREENS.donate)}
+      />
+    </SubSection>
+  );
+};
+
 const Purchases = () => (
   <ProfileSubScreen title="Membership & purchases">
     <SubSection title="Membership">
       <MembershipSection />
     </SubSection>
+    <CreativeInvestorSection />
     <SubSection title="Purchases">
       <PurchaseList />
     </SubSection>

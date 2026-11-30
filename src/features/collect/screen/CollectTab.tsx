@@ -24,6 +24,7 @@ import { RootStackParamList, RootTabParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
 import {
   useMembership,
+  useMyArt,
   useMyListings,
   useProbation,
   useSeriesList,
@@ -31,9 +32,18 @@ import {
 import { formatPrice, type Listing } from '@/services/session';
 import ActiveBanner from '../component/ActiveBanner';
 import NftDetailSheet, { type NftDetail } from '../component/NftDetailSheet';
+import ArtTile from '@/features/art/component/ArtTile';
+import { ImagePlus } from 'lucide-react-native';
 import { queryKeys } from '@/services/queryKeys';
 import type { NftSeries } from '@/services/session';
-import { RARITY_ORDER, hasEmblems, rarityOf } from '@/features/series/artworks';
+import {
+  hasEmblems,
+  isPractice,
+  PRACTICE,
+  RARITY_ORDER,
+  rarityOf,
+  tierOf,
+} from '@/features/series/artworks';
 import EmblemTile, {
   EMBLEM_GAP,
   EMBLEM_GUTTER,
@@ -128,6 +138,12 @@ const CollectTab = () => {
     l => l.status === 'sold',
   );
   const tileWidth = useEmblemTileWidth();
+  // Art editions: a full Creator's own, and those the user bought.
+  const myArt = useMyArt();
+  // Full Creators and Creative Investors offer their own art.
+  const isFullCreator = Boolean(membership.data?.canOfferArt);
+  const ownArt = myArt.data?.artworks ?? [];
+  const boughtArt = myArt.data?.editions ?? [];
 
   const emblems = useMemo(
     () =>
@@ -151,13 +167,20 @@ const CollectTab = () => {
     if (d.kind === 'sold') navigation.navigate(SCREENS.listing, { id: d.listing.id });
     else navigation.navigate(SCREENS.seriesDetail, { seriesId: d.series.id });
   };
-  // Rarest first, each rarity under its butterfly mark.
+  // Rarest first, each rarity under its butterfly mark; practice readings
+  // (Singles and Twins) last, in a group of their own rather than as Triples.
   const groups = useMemo(
     () =>
-      RARITY_ORDER.map(rarity => ({
-        rarity,
-        items: emblems.filter(s => rarityOf(s.rarity) === rarityOf(rarity)),
-      })).filter(g => g.items.length > 0),
+      [
+        ...RARITY_ORDER.map(rarity => ({
+          key: rarity as string,
+          rarity: rarity as string | null,
+          items: emblems.filter(
+            s => !isPractice(s) && rarityOf(s.rarity) === rarityOf(rarity),
+          ),
+        })),
+        { key: 'practice', rarity: null, items: emblems.filter(isPractice) },
+      ].filter(g => g.items.length > 0),
     [emblems],
   );
   const nfts = useMemo(
@@ -181,6 +204,7 @@ const CollectTab = () => {
         probation.refetch(),
         membership.refetch(),
         myListings.refetch(),
+        myArt.refetch(),
         queryClient.refetchQueries({ queryKey: queryKeys.seriesAll }),
       ]);
     } finally {
@@ -201,7 +225,7 @@ const CollectTab = () => {
         nft={nft}
         note={noteFor(item)}
         subnote={nft ? item.reference ?? undefined : undefined}
-        accessibilityLabel={`${rarityOf(item.rarity).label} ${
+        accessibilityLabel={`${tierOf(item).label} ${
           nft ? 'NFT' : 'emblem'
         }, ${item.length} readings${item.listing ? ', for sale' : ''}${
           item.acquired ? ', bought' : ''
@@ -231,7 +255,7 @@ const CollectTab = () => {
         note={`Sold · ${price}`}
         subnote={soldTo(listing)}
         accessibilityLabel={`${
-          rarityOf(listing.series.rarity).label
+          tierOf(listing.series).label
         } NFT, sold for ${price}${
           listing.buyer ? ` to ${listing.buyer.name}` : ''
         }, open.`}
@@ -291,10 +315,16 @@ const CollectTab = () => {
         </Text>
       );
     }
-    return groups.map(({ rarity, items }) => (
-      <View key={rarity} style={styles.group}>
+    return groups.map(({ key, rarity, items }) => (
+      <View key={key} style={styles.group}>
         <View style={styles.groupTitle}>
-          <RarityMark rarity={rarity} size={14} showLabel />
+          {rarity ? (
+            <RarityMark rarity={rarity} size={14} showLabel />
+          ) : (
+            <Text style={[styles.practiceLabel, { color: PRACTICE.color }]}>
+              {PRACTICE.label}
+            </Text>
+          )}
           <Text style={styles.groupCount}>{items.length}</Text>
         </View>
         <View style={styles.grid}>{items.map(ownTile)}</View>
@@ -333,6 +363,57 @@ const CollectTab = () => {
         <View style={styles.sectionGap} />
         <SectionTitle title="Bought" count={bought.length} />
         {renderRow(bought.map(ownTile))}
+      </>
+    ) : null;
+
+  // A full Creator's own art for editions, with a tile to offer a new one.
+  const renderMyArt = () =>
+    isFullCreator || ownArt.length ? (
+      <>
+        <View style={styles.sectionGap} />
+        <SectionTitle title="My art for editions" count={ownArt.length} />
+        <View style={styles.grid}>
+          {ownArt.map(a => (
+            <ArtTile
+              key={a.id}
+              artwork={a}
+              width={tileWidth}
+              note={a.status === 'withdrawn' ? 'Withdrawn' : `${a.editionsSold} of ${a.editionSize} sold`}
+              onPress={() => navigation.navigate(SCREENS.artwork, { id: a.id })}
+            />
+          ))}
+          {isFullCreator ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Offer a new artwork as an edition"
+              onPress={() => navigation.navigate(SCREENS.artworkCreate)}
+              style={({ pressed }) => [styles.addArt, { width: tileWidth, height: tileWidth }, pressed && styles.pressed]}
+            >
+              <ImagePlus size={26} color={GOLD} strokeWidth={1.5} />
+              <Text style={styles.addArtText}>Offer your art</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </>
+    ) : null;
+
+  // Editions of Creators' art the user bought.
+  const renderBoughtArt = () =>
+    boughtArt.length ? (
+      <>
+        <View style={styles.sectionGap} />
+        <SectionTitle title="Art editions" count={boughtArt.length} />
+        {renderRow(
+          boughtArt.map(e => (
+            <ArtTile
+              key={e.id}
+              artwork={e.artwork}
+              width={tileWidth}
+              note={`No. ${e.number} of ${e.artwork.editionSize}`}
+              onPress={() => navigation.navigate(SCREENS.artwork, { id: e.artwork.id })}
+            />
+          )),
+        )}
       </>
     ) : null;
 
@@ -405,6 +486,7 @@ const CollectTab = () => {
             {renderLocked()}
             {/* Bought on the marketplace before membership. */}
             {renderBought()}
+            {renderBoughtArt()}
             {renderFooter()}
           </>
         ) : (
@@ -421,6 +503,8 @@ const CollectTab = () => {
             <SectionTitle title="My NFT investments" count={converted.length} />
             {renderNfts()}
             {renderBought()}
+            {renderMyArt()}
+            {renderBoughtArt()}
             {unfinishedCount > 0 ? (
               <Pressable
                 accessibilityRole="button"
@@ -508,6 +592,7 @@ const styles = StyleSheet.create({
     marginBottom: hp(10),
   },
   groupCount: { color: MUTED, fontSize: font(12) },
+  practiceLabel: { fontFamily: 'Roboto-Medium', fontSize: font(11) },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -544,6 +629,16 @@ const styles = StyleSheet.create({
   footerLabel: { color: MUTED, fontSize: font(12) },
   footerValue: { color: CREAM, fontSize: font(16), fontWeight: '600' },
   footerLink: { color: GOLD, fontSize: font(15), fontWeight: '600' },
+  addArt: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(232, 213, 138, 0.45)',
+  },
+  addArtText: { color: GOLD, fontSize: font(13), fontWeight: '600', textAlign: 'center' },
   noteCard: {
     marginTop: hp(28),
     padding: 14,

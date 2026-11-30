@@ -6,6 +6,7 @@ import {
 import { RootTabParamList } from './types';
 import { BOTTOMTABSCREN } from '@/constants/screens';
 import CustomTabbar from './customBottom/CustomTabbar';
+import { usePushNotifications } from '@/features/push/usePushNotifications';
 
 // SCREEN
 import HomeTab from '@/features/home/screen/HomeTab';
@@ -23,6 +24,8 @@ const rednerTabBar = (props: BottomTabBarProps) => {
 };
 
 export default function BottomTabs() {
+  // Signed in from here on: push notifications are set up, and a tapped one opens its screen.
+  usePushNotifications();
   return (
     <Tab.Navigator tabBar={rednerTabBar} screenOptions={{ headerShown: false }}>
       <Tab.Screen

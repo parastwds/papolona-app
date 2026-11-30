@@ -24,10 +24,13 @@ import {
   requestProfileAccess,
   unblockMember,
   type MemberProfile as Profile,
+  type NftSeries,
 } from '@/services/session';
+import OfferSheet from '@/features/offers/component/OfferSheet';
+import ArtTile from '@/features/art/component/ArtTile';
 import ScreenHeader from '@/features/artwork/component/ScreenHeader';
-import { rarityOf } from '@/features/series/artworks';
-import EmblemTile, { useEmblemTileWidth } from '@/features/series/component/EmblemTile';
+import { tierOf } from '@/features/series/artworks';
+import EmblemTile, { EMBLEM_GAP, useEmblemTileWidth } from '@/features/series/component/EmblemTile';
 import MemberAvatar from '@/features/messages/component/MemberAvatar';
 import MessageRequestSheet from '@/features/messages/component/MessageRequestSheet';
 import { CLUE_FONT } from '@/theme/fonts';
@@ -56,6 +59,8 @@ const MemberProfile = ({ navigation, route }: Props) => {
   const query = useMemberProfile(userId);
   const tileWidth = useEmblemTileWidth();
   const [composing, setComposing] = useState(false);
+  // The NFT of theirs the viewer is making an offer on.
+  const [offerFor, setOfferFor] = useState<NftSeries | null>(null);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -147,8 +152,25 @@ const MemberProfile = ({ navigation, route }: Props) => {
               length={s.length}
               width={tileWidth}
               plain
-              accessibilityLabel={`${rarityOf(s.rarity).label} NFT, ${s.length} readings`}
-              onPress={() => navigation.navigate(SCREENS.wallTile, { id: s.id })}
+              nft
+              note={
+                p.myOffers?.[s.id]
+                  ? // Short, to fit under a tile three across.
+                    `Offered ${p.myOffers[s.id].amount.toLocaleString('en')}`
+                  : s.listing
+                  ? 'For sale'
+                  : p.access === 'self'
+                  ? undefined
+                  : 'Make an offer'
+              }
+              accessibilityLabel={`${tierOf(s).label} NFT, ${s.length} readings${
+                p.access === 'self' ? '' : '. Make an offer'
+              }`}
+              onPress={() =>
+                p.access === 'self'
+                  ? navigation.navigate(SCREENS.seriesDetail, { seriesId: s.id })
+                  : setOfferFor(s)
+              }
             />
           ))}
         </View>
@@ -258,6 +280,25 @@ const MemberProfile = ({ navigation, route }: Props) => {
         )}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
+        {/* A Creator's art for sale as editions: public, anyone can buy one. */}
+        {p.art?.length ? (
+          <>
+            <Text accessibilityRole="header" style={styles.subheading}>
+              Art editions
+            </Text>
+            <View style={styles.grid}>
+              {p.art.map(a => (
+                <ArtTile
+                  key={a.id}
+                  artwork={a}
+                  width={tileWidth}
+                  onPress={() => navigation.navigate(SCREENS.artwork, { id: a.id })}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+
         {open ? renderOpen(p) : renderLocked(p)}
       </ScrollView>
     );
@@ -287,6 +328,12 @@ const MemberProfile = ({ navigation, route }: Props) => {
         {renderBody()}
       </SafeAreaView>
 
+      <OfferSheet
+        nft={offerFor}
+        ownerName={profile?.member.name ?? name ?? 'this member'}
+        myOffer={offerFor ? profile?.myOffers?.[offerFor.id] : undefined}
+        onClose={() => setOfferFor(null)}
+      />
       <MessageRequestSheet
         member={composing && profile ? profile.member : null}
         onClose={() => setComposing(false)}
@@ -401,7 +448,7 @@ const styles = StyleSheet.create({
   lockedText: { marginTop: hp(6), color: MUTED, fontSize: font(14), lineHeight: font(21), textAlign: 'center' },
   lockButton: { marginTop: hp(16), alignSelf: 'center', minWidth: wp(180) },
   subheading: { marginTop: hp(26), marginBottom: hp(10), color: CREAM, fontFamily: 'serif', fontSize: font(20) },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: wp(12) },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: EMBLEM_GAP, rowGap: hp(18) },
   muted: { color: MUTED, fontSize: font(14), lineHeight: font(21) },
   readings: { gap: hp(10) },
   reading: {

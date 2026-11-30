@@ -34,6 +34,12 @@ export const queryKeys = {
   // Member profiles and requests to see them.
   memberProfile: (id: string) => ['members', 'profile', id] as const,
   profileAccessRequests: ['members', 'access-requests'] as const,
+  // Offers on members' NFTs: those received and sent.
+  offers: ['offers'] as const,
+  // Creators' art sold as editions: the user's own and bought, and one artwork.
+  artAll: ['art'] as const,
+  myArt: ['art', 'mine'] as const,
+  artwork: (id: string) => ['art', 'one', id] as const,
   // The marketplace. Invalidate ['market'] after listing, withdrawing or buying.
   marketAll: ['market'] as const,
   marketListings: ['market', 'listings'] as const,

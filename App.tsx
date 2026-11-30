@@ -3,16 +3,15 @@ import {
   Animated,
   Easing,
   Image,
-  Pressable,
   StatusBar,
   StyleSheet,
-  Text,
   useColorScheme,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
+import * as Notifications from 'expo-notifications';
 
 // Component import
 import { RootNavigator } from '@/navigation';
@@ -33,6 +32,9 @@ const navigationTheme = {
 };
 
 const splashImage = require('./assets/papolona_splash.png');
+// How long the splash shows before it fades into the app, and how long the fade takes.
+const SPLASH_MS = 4000;
+const SPLASH_FADE_MS = 800;
 
 // Clue strings are set in Doto, a dot matrix face, for their quantum origin (see CLUE_FONT); screen titles such
 // as "Question 1" in Montserrat Alternates (see TITLE_FONT), and the question beneath in Josefin
@@ -50,25 +52,39 @@ function App() {
   const isDarkMode = useColorScheme() === 'dark';
   // Loads while the splash shows; until then clue strings use the system font.
   useFonts(FONTS);
-  const [showSplash, setShowSplash] = useState(true);
+  // Opened by tapping a notification: straight to the screen it points to, no splash in the way.
+  const [showSplash, setShowSplash] = useState(
+    () => !Notifications.getLastNotificationResponse(),
+  );
   const splashOpacity = useRef(new Animated.Value(1)).current;
-  const dismissing = useRef(false);
 
-  // The splash stays until it is tapped.
-  useEffect(() => () => splashOpacity.stopAnimation(), [splashOpacity]);
-
-  const dismissSplash = () => {
-    if (dismissing.current) return;
-    dismissing.current = true;
-    Animated.timing(splashOpacity, {
-      toValue: 0,
-      duration: 800,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) setShowSplash(false);
-    });
-  };
+  // The splash shows for SPLASH_MS, then fades into the app (the app loads behind it meanwhile).
+  // A notification tapped while it shows closes it at once.
+  useEffect(() => {
+    if (!showSplash) return undefined;
+    const timer = setTimeout(() => {
+      Animated.timing(splashOpacity, {
+        toValue: 0,
+        duration: SPLASH_FADE_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) setShowSplash(false);
+      });
+    }, SPLASH_MS);
+    return () => {
+      clearTimeout(timer);
+      splashOpacity.stopAnimation();
+    };
+    // Runs once, at launch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(() =>
+      setShowSplash(false),
+    );
+    return () => sub.remove();
+  }, []);
 
   return (
     <PersistQueryClientProvider
@@ -88,20 +104,16 @@ function App() {
           <RootNavigator />
         </NavigationContainer>
         {showSplash && (
-          <Animated.View style={[styles.splash, { opacity: splashOpacity }]}>
-            <Pressable
-              onPress={dismissSplash}
-              accessibilityRole="button"
-              accessibilityLabel="Papolona. Tap to continue"
-              style={styles.splashPressable}
-            >
-              <Image
-                source={splashImage}
-                resizeMode="cover"
-                style={styles.splashImage}
-              />
-              <Text style={styles.splashHint}>Tap to continue</Text>
-            </Pressable>
+          <Animated.View
+            accessible
+            accessibilityLabel="Papolona"
+            style={[styles.splash, { opacity: splashOpacity }]}
+          >
+            <Image
+              source={splashImage}
+              resizeMode="cover"
+              style={styles.splashImage}
+            />
           </Animated.View>
         )}
       </SafeAreaProvider>
@@ -121,26 +133,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  splashPressable: {
-    width: '100%',
-    height: '100%',
-  },
   splashImage: {
     width: '100%',
     height: '100%',
-  },
-  splashHint: {
-    position: 'absolute',
-    bottom: 60,
-    alignSelf: 'center',
-    color: '#FFF1B8',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    // Soft glow so it reads on both light and dark parts of the splash art.
-    textShadowColor: 'rgba(0, 0, 0, 0.6)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
   },
 });
 

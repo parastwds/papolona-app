@@ -5,6 +5,7 @@ import { ApiRequestError, apiRequest } from './api';
 import { getGoogleIdToken, signOutOfGoogle } from './googleSignIn';
 import { clearQueryCache, queryClient } from './queryClient';
 import { queryKeys } from './queryKeys';
+import { cancelReadingWarnings } from './readingWarning';
 
 const STORAGE_KEY = 'papolona.auth.tokens';
 const QUESTIONNAIRE_SUBMISSION_KEY = 'papolona.onboarding.submissionId';
@@ -257,12 +258,15 @@ export type UserSettings = {
     productUpdates: boolean;
     marketing: boolean;
   };
+  // Push notifications by category (on unless turned off).
+  push?: { readings: boolean; messages: boolean; market: boolean; membership: boolean };
   reminderTime: string;
   language: string;
 };
 
 export type UserSettingsChanges = {
   notifications?: Partial<UserSettings['notifications']>;
+  push?: Partial<NonNullable<UserSettings['push']>>;
   reminderTime?: string;
 };
 
@@ -428,6 +432,10 @@ export type Membership = {
   creatorStage?: 'provisional' | 'full' | null;
   // A Collector, invited now and then to start creating.
   creatorInvite?: boolean;
+  // Offering their own art as editions: full Creators and Creative Investors.
+  canOfferArt?: boolean;
+  // Where the member stands on Creative Investor.
+  creativeInvestor?: CreativeInvestorStatus;
   // The one the questionnaire's cohort suggests.
   suggestedType?: MembershipTypeId;
   probation: ProbationProgress;
@@ -442,6 +450,34 @@ export type Membership = {
   // The Château de Puycharnaud retreat, by application.
   retreat?: RetreatInfo;
 };
+
+// Creative Investor: earned by giving thresholdCents (real money) to Papolona within 12 months, or by
+// buying Mark Dolamore original art worth as much (granted by the team). For `months` it opens
+// everything, with no fee or terms, and gives priority for collaborations. donatedCents: given in the
+// last 12 months.
+export type CreativeInvestorStatus = {
+  active: boolean;
+  until: string | null;
+  thresholdCents: number;
+  donatedCents: number;
+  currency: string;
+  months: number;
+};
+
+/**
+ * Writes to the team about Creative Investor: interest (e.g. in original art), or, from a Creative
+ * Investor, a priority collaboration proposal.
+ */
+export async function contactCreativeInvestor(body: {
+  organisation: string;
+  role?: string;
+  message: string;
+}) {
+  await authenticatedRequest<{ sent: boolean }>(
+    '/membership/creative-investor/contact',
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+}
 
 // The retreat: a few days, a few places a year, by application. Nothing is charged when applying.
 export type RetreatInfo = {
@@ -470,7 +506,7 @@ export async function applyForRetreat(motivation: string) {
 
 export type PackageId = 'stone_triptych' | 'retreat';
 
-// A package: the Sensitisation Package (the stone, the Enigma Prism Triptych, initiation materials and a
+// A package: the Sensitisation Package (the stone, original Enigma Prism art, initiation materials and a
 // first advanced reading sequence). 'retreat' is only on orders placed before the retreat became an
 // application. Postage is added to the price.
 export type Package = {
@@ -644,13 +680,18 @@ export type Standing = {
   artCoveredUntil?: string | null;
 };
 
-/** A gift to Papolona from any signed-in user (demo). Resolves to the payment. */
+/**
+ * A gift to Papolona from any signed-in user (demo). Resolves to { payment, creativeInvestor }:
+ * creativeInvestor is true when this gift made the member a Creative Investor.
+ */
 export async function donate(amountCents: number) {
-  const result = await authenticatedRequest<{ payment: { id: string } }>(
-    '/membership/donation',
-    { method: 'POST', body: JSON.stringify({ amountCents }) },
-  );
-  return result.payment;
+  return authenticatedRequest<{
+    payment: { id: string };
+    creativeInvestor?: boolean;
+  }>('/membership/donation', {
+    method: 'POST',
+    body: JSON.stringify({ amountCents }),
+  });
 }
 
 /** Pays the Collector fee for the current period (demo). Resolves to the updated membership. */
@@ -922,6 +963,14 @@ export async function convertSeries(id: string, poc: boolean) {
     body: JSON.stringify({ poc }),
   });
   return result.series;
+}
+
+/** Saves this device's Expo push token for the signed-in session (signing out removes it). */
+export function savePushToken(token: string, platform: string) {
+  return authenticatedRequest<{ registered: boolean }>('/push/token', {
+    method: 'PUT',
+    body: JSON.stringify({ token, platform }),
+  });
 }
 
 // ── Papolona pennies ──────────────────────────────────────────────────────────
@@ -1502,6 +1551,8 @@ export async function logout() {
   try {
     await authenticatedRequest('/auth/logout', { method: 'POST' });
   } finally {
+    // The reading warning scheduled on this phone is the signed-out user's: it goes too.
+    await cancelReadingWarnings().catch(() => undefined);
     await clearTokens();
     await signOutOfGoogle();
   }
@@ -1677,7 +1728,135 @@ export type MemberProfile = {
     interpretation: string;
   }[];
   nfts?: NftSeries[];
+  // The viewer's own offers waiting on these NFTs: { [seriesId]: { id, amount } }.
+  myOffers?: Record<string, { id: string; amount: number }>;
+  // A Creator's own art for sale as editions: public, anyone can buy.
+  art?: Artwork[];
 };
+
+// ── Offers on a member's NFTs ────────────────────────────────────────────────
+
+export type Offer = {
+  id: string;
+  // In pennies, held from the buyer while the offer waits.
+  amount: number;
+  message: string;
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'cancelled';
+  createdAt: string;
+  answeredAt: string | null;
+  series: NftSeries;
+  buyer: { id: string; name: string };
+  owner: { id: string; name: string };
+};
+
+export type Offers = { received: Offer[]; sent: Offer[] };
+
+export function fetchOffers() {
+  return authenticatedRequest<Offers>('/offers');
+}
+
+/** An offer on another member's NFT, holding the pennies. Resolves to it. */
+export async function makeOffer(seriesId: string, amount: number, message: string) {
+  const result = await authenticatedRequest<{ offer: Offer }>('/offers', {
+    method: 'POST',
+    body: JSON.stringify({ seriesId, amount, message }),
+  });
+  return result.offer;
+}
+
+/** Accept (the owner sells), decline (the owner) or withdraw (the buyer). Resolves to the user's offers. */
+export function answerOffer(id: string, action: 'accept' | 'decline' | 'withdraw') {
+  return authenticatedRequest<Offers>(`/offers/${encodeURIComponent(id)}/${action}`, {
+    method: 'POST',
+  });
+}
+
+// ── Creator galleries: art sold as editions ──────────────────────────────────
+
+export type Artwork = {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  imageWidth: number | null;
+  imageHeight: number | null;
+  editionSize: number;
+  editionsSold: number;
+  editionsLeft: number;
+  // Per edition, in pennies.
+  priceCents: number;
+  currency: string;
+  status: 'published' | 'withdrawn';
+  createdAt: string;
+  creator: { id: string; name: string };
+  mine: boolean;
+  // The edition numbers the viewer owns.
+  myEditions: number[];
+};
+
+export type ArtEdition = {
+  id: string;
+  number: number;
+  priceCents: number;
+  createdAt: string;
+  artwork: Artwork;
+};
+
+export function fetchMyArt() {
+  return authenticatedRequest<{ artworks: Artwork[]; editions: ArtEdition[] }>('/art/mine');
+}
+
+export async function fetchArtwork(id: string) {
+  const result = await authenticatedRequest<{ artwork: Artwork }>(`/art/${encodeURIComponent(id)}`);
+  return result.artwork;
+}
+
+export type ArtImage = { publicId: string; url: string; width: number; height: number };
+
+/** Uploads an artwork's image (full Creators). Resolves to it. */
+export async function uploadArtImage(uri: string) {
+  const formData = new FormData();
+  formData.append('image', new File(uri) as unknown as Blob);
+  const result = await authenticatedRequest<{ image: ArtImage }>('/art/images', {
+    method: 'POST',
+    body: formData,
+  });
+  return result.image;
+}
+
+/** Offers an uploaded image as an edition. Resolves to the artwork. */
+export async function createArtwork(fields: {
+  title: string;
+  description: string;
+  editionSize: number;
+  priceCents: number;
+  image: ArtImage;
+}) {
+  const result = await authenticatedRequest<{ artwork: Artwork }>('/art', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...fields,
+      image: { publicId: fields.image.publicId, width: fields.image.width, height: fields.image.height },
+    }),
+  });
+  return result.artwork;
+}
+
+/** Buys the next edition. Resolves to the artwork and the edition's number. */
+export function buyArtEdition(id: string) {
+  return authenticatedRequest<{ artwork: Artwork; edition: { id: string; number: number } }>(
+    `/art/${encodeURIComponent(id)}/buy`,
+    { method: 'POST' },
+  );
+}
+
+/** The Creator withdraws an artwork: no more editions sell. */
+export async function withdrawArtwork(id: string) {
+  const result = await authenticatedRequest<{ artwork: Artwork }>(`/art/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  return result.artwork;
+}
 
 export type ProfileAccessRequest = {
   id: string;

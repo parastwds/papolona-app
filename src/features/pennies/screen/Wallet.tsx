@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Coins, Gift } from 'lucide-react-native';
 
@@ -34,6 +40,7 @@ const REASON: Record<PennyReason, string> = {
   membership: 'Membership',
   collector_fee: 'Collector fee',
   stone: 'Sensitisation Package',
+  // Gifts were paid in pennies for a short while; they are real money now.
   donation: 'Gift to Papolona',
   nft_purchase: 'NFT bought',
   bid_hold: 'Bid placed (held)',
@@ -63,7 +70,11 @@ const Wallet = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.membership });
   };
 
-  const run = async (key: string, action: () => Promise<WalletData>, fallback: string) => {
+  const run = async (
+    key: string,
+    action: () => Promise<WalletData>,
+    fallback: string,
+  ) => {
     if (busy) return;
     setBusy(key);
     setMessage('');
@@ -91,7 +102,11 @@ const Wallet = () => {
       })}${pack.bonusPercent ? `, ${pack.bonusPercent}% extra` : ''}`}
       disabled={busy !== null}
       onPress={() =>
-        run(pack.id, () => buyPennyPack(pack.id), 'The pack was not bought. Please try again.')
+        run(
+          pack.id,
+          () => buyPennyPack(pack.id),
+          'The pack was not bought. Please try again.',
+        )
       }
       style={({ pressed }) => [styles.pack, pressed && styles.pressed]}
     >
@@ -99,13 +114,18 @@ const Wallet = () => {
         <Text style={styles.packBonus}>+{pack.bonusPercent}%</Text>
       ) : null}
       <Coins size={22} color={SUB_COLORS.gold} strokeWidth={1.6} />
-      <Text style={styles.packPennies}>{pack.pennies.toLocaleString('en')}</Text>
+      <Text style={styles.packPennies}>
+        {pack.pennies.toLocaleString('en')}
+      </Text>
       <Text style={styles.packUnit}>pennies</Text>
       {busy === pack.id ? (
         <ActivityIndicator color={SUB_COLORS.gold} style={styles.packPrice} />
       ) : (
         <Text style={styles.packPrice}>
-          {formatPrice({ amountCents: pack.priceCents, currency: pack.currency })}
+          {formatPrice({
+            amountCents: pack.priceCents,
+            currency: pack.currency,
+          })}
         </Text>
       )}
     </Pressable>
@@ -144,7 +164,11 @@ const Wallet = () => {
               accessibilityState={{ disabled: !data.dailyBonus.available }}
               disabled={!data.dailyBonus.available || busy !== null}
               onPress={() =>
-                run('bonus', claimDailyBonus, 'Could not claim today’s pennies.')
+                run(
+                  'bonus',
+                  claimDailyBonus,
+                  'Could not claim today’s pennies.',
+                )
               }
               style={({ pressed }) => [
                 styles.bonus,
@@ -158,7 +182,11 @@ const Wallet = () => {
                 <View style={styles.bonusRow}>
                   <Gift
                     size={18}
-                    color={data.dailyBonus.available ? SUB_COLORS.onGold : SUB_COLORS.gold}
+                    color={
+                      data.dailyBonus.available
+                        ? SUB_COLORS.onGold
+                        : SUB_COLORS.gold
+                    }
                     strokeWidth={2}
                   />
                   <Text
@@ -176,12 +204,25 @@ const Wallet = () => {
             </Pressable>
           </>
         )}
-        {message ? <Text style={[subText.error, styles.center]}>{message}</Text> : null}
+        {message ? (
+          <Text style={[subText.error, styles.center]}>{message}</Text>
+        ) : null}
       </SubSection>
 
       {data ? (
         <SubSection title="Buy pennies">
-          <View style={styles.packs}>{data.packs.map(renderPack)}</View>
+          {/* Three to a row; a short last row keeps the same card width. */}
+          {Array.from({ length: Math.ceil(data.packs.length / 3) }, (_, r) => {
+            const row = data.packs.slice(r * 3, r * 3 + 3);
+            return (
+              <View key={r} style={styles.packs}>
+                {row.map(renderPack)}
+                {Array.from({ length: 3 - row.length }, (__, i) => (
+                  <View key={`gap-${i}`} style={styles.packGap} />
+                ))}
+              </View>
+            );
+          })}
           <Text style={[subText.note, styles.center]}>
             {data.demoPayments
               ? 'Demo payment: nobody is charged.'
@@ -200,9 +241,12 @@ const Wallet = () => {
             {transactions.map(t => (
               <View key={t.id} style={styles.row}>
                 <View style={styles.rowText}>
-                  <Text style={styles.rowTitle}>{REASON[t.reason] ?? t.reason}</Text>
+                  <Text style={styles.rowTitle}>
+                    {REASON[t.reason] ?? t.reason}
+                  </Text>
                   <Text style={subText.rowDescription}>
-                    {when(t.createdAt)} · balance {t.balanceAfter.toLocaleString('en')}
+                    {when(t.createdAt)} · balance{' '}
+                    {t.balanceAfter.toLocaleString('en')}
                   </Text>
                 </View>
                 <Text style={[styles.amount, t.amount > 0 && styles.amountIn]}>
@@ -215,7 +259,10 @@ const Wallet = () => {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => history.fetchNextPage()}
-                style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.more,
+                  pressed && styles.pressed,
+                ]}
               >
                 {history.isFetchingNextPage ? (
                   <ActivityIndicator color={SUB_COLORS.gold} />
@@ -244,7 +291,11 @@ const styles = StyleSheet.create({
     marginBottom: hp(12),
   },
   balance: { color: SUB_COLORS.cream, fontFamily: 'serif', fontSize: font(40) },
-  balanceUnit: { color: SUB_COLORS.gold, fontSize: font(16), marginTop: hp(10) },
+  balanceUnit: {
+    color: SUB_COLORS.gold,
+    fontSize: font(16),
+    marginTop: hp(10),
+  },
   bonus: {
     minHeight: 50,
     alignItems: 'center',
@@ -259,10 +310,15 @@ const styles = StyleSheet.create({
     borderColor: SUB_COLORS.outline,
   },
   bonusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bonusText: { color: SUB_COLORS.onGold, fontSize: font(15), fontWeight: '700' },
+  bonusText: {
+    color: SUB_COLORS.onGold,
+    fontSize: font(15),
+    fontWeight: '700',
+  },
   bonusTextDone: { color: SUB_COLORS.gold, fontWeight: '600' },
   // Three across, like every grid in the app.
   packs: { flexDirection: 'row', gap: wp(10), marginBottom: hp(10) },
+  packGap: { flex: 1 },
   pack: {
     flex: 1,
     alignItems: 'center',

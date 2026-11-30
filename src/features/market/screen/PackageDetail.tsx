@@ -186,18 +186,18 @@ const PackageDetail = ({ navigation, route }: Props) => {
               <Image
                 source={GICLEE_TRIPTYCH}
                 contentFit="cover"
-                accessibilityLabel="The Enigma Prism Triptych: three framed prints hung side by side"
+                accessibilityLabel="Enigma Prism art by Mark Dolamore: three framed works hung side by side"
                 style={styles.fill}
               />
             </View>
           }
-          title="Enigma Prism Triptych"
-          text="Three fine-art giclée prints that hang together as one work. Posted to you with the stone."
+          title="Original Enigma Prism art"
+          text="An original work by Mark Dolamore from the Enigma Prism series. Posted to you with the stone."
         />
         <Item
           Icon={BookOpenText}
           title="Initiation materials"
-          text="A guide to the Papolona Method, posted with the stone and triptych."
+          text="A guide to the Papolona Method, posted with the stone and the art."
         />
         <Item
           Icon={Castle}

@@ -42,6 +42,7 @@ import { ApprenticeshipBars } from '@/features/home/component/MembershipProgress
 import { probationNext, probationRule } from '@/features/home/probation';
 import MembershipPicker from '../component/MembershipPicker';
 import MembershipTerms from '../component/MembershipTerms';
+import CreativeInvestor from '../component/CreativeInvestor';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Membership'>;
 
@@ -190,16 +191,23 @@ const Membership = ({ navigation }: Props) => {
     );
     const type = d.membershipTypes?.find(t => t.id === d.membershipType);
     const status = active?.isActive ? 'Active' : '';
+    const investor = d.creativeInvestor?.active ? d.creativeInvestor : null;
 
     return (
       <>
         {renderHero(
-          type
+          investor
+            ? 'Creative Investor'
+            : type
             ? `${status ? `${status} ` : ''}${type.title} member`
             : active?.isActive
             ? 'You’re an active member'
             : 'You’re a member',
-          d.demotedFrom
+          investor
+            ? `Every part of Papolona is open to you until ${formatDate(
+                investor.until!,
+              )}, with priority for collaborations.`
+            : d.demotedFrom
             ? `Your ${
                 d.membershipTypes?.find(t => t.id === d.demotedFrom)?.title ??
                 d.demotedFrom
@@ -271,7 +279,17 @@ const Membership = ({ navigation }: Props) => {
           </Section>
         ) : null}
 
-        {active && summary ? (
+        {d.creativeInvestor ? (
+          <Section title="Creative Investor">
+            <CreativeInvestor
+              status={d.creativeInvestor}
+              onDonate={() => navigation.navigate(SCREENS.donate)}
+            />
+          </Section>
+        ) : null}
+
+        {/* A Creative Investor stays active without converting. */}
+        {active && summary && !investor ? (
           <Section title="Stay active">
             <Text style={[styles.summary, summary.warn && styles.warn]}>
               {summary.title}

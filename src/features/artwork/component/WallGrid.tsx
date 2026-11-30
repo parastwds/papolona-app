@@ -10,7 +10,7 @@ import {
 
 import { font, hp } from '@/utils/responsive';
 import type { WallTile } from '@/services/session';
-import { rarityOf } from '@/features/series/artworks';
+import { tierOf } from '@/features/series/artworks';
 import EmblemTile, {
   EMBLEM_COLUMNS,
   EMBLEM_GAP,
@@ -69,7 +69,7 @@ const WallGrid = ({
         nft={Boolean(item.convertedAt)}
         owner={showOwner ? (item.creator ?? item.owner).name : undefined}
         subnote={item.reference ?? undefined}
-        accessibilityLabel={`${rarityOf(item.rarity).label} by ${
+        accessibilityLabel={`${tierOf(item).label} by ${
           (item.creator ?? item.owner).name
         }${item.convertedAt ? ', NFT' : ''}${
           item.reference ? `, reference ${item.reference}` : ''

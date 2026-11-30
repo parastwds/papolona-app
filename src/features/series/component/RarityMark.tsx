@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { rarityOf } from '../artworks';
+import { rarityOf, tierOf } from '../artworks';
 import { font } from '@/utils/responsive';
 
 // The tab bar's butterfly, filled: the one key graphic for a series' rarity.
@@ -11,14 +11,17 @@ const ANTENNAE = 'M15.8 2C12 3.8 12 9 12 9s0-5.2-3.8-7';
 
 type Props = {
   rarity: string;
+  // The series' length: a Single or Twin is named and coloured as practice, not as a Triple.
+  length?: number;
   size?: number;
   // Shows the rarity's name beside the butterfly.
   showLabel?: boolean;
 };
 
 /** A small butterfly in the rarity's colour: bronze, silver, mythic red or gold. */
-const RarityMark = ({ rarity, size = 12, showLabel = false }: Props) => {
-  const { label, color } = rarityOf(rarity);
+const RarityMark = ({ rarity, length, size = 12, showLabel = false }: Props) => {
+  const { label, color } =
+    length === undefined ? rarityOf(rarity) : tierOf({ rarity, length });
   const mark = (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d={WINGS} fill={color} />

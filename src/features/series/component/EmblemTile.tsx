@@ -99,7 +99,7 @@ const EmblemTile = ({
     ) : null}
     {compact ? null : (
       <View style={[styles.caption, !owner && styles.captionFirst]}>
-        {plain ? null : <RarityMark rarity={rarity} size={12} />}
+        {plain ? null : <RarityMark rarity={rarity} length={length} size={12} />}
         <Text style={styles.readings} numberOfLines={1}>
           {`${plain && readingLevelOf(rarity) ? `Level ${readingLevelOf(rarity)?.level} · ` : ''}${length} ${
             length === 1 ? 'reading' : 'readings'

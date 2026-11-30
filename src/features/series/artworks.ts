@@ -103,6 +103,25 @@ export const RARITY: Record<SeriesRarity, { label: string; color: string }> = {
   legendary: { label: 'Double Dozen', color: '#E8C35A' },
 };
 
+// Practice readings (Single, Twin) share the common rarity with Level 1 on the
+// server, but they are not Triples: they are named for their length, in a quiet
+// grey of their own.
+const PRACTICE_COLOR = '#B4B8AB';
+export const PRACTICE = { label: 'Practice', color: PRACTICE_COLOR };
+const PRACTICE_NAMES: Record<number, string> = { 1: 'Single', 2: 'Twin' };
+
+/**
+ * A series' tier, named for its length: Single and Twin for practice readings,
+ * otherwise its rarity (Triple, Hexa, Dozen, Double Dozen) with its colour.
+ */
+export const tierOf = (series: { rarity: string; length: number }) =>
+  PRACTICE_NAMES[series.length]
+    ? { label: PRACTICE_NAMES[series.length], color: PRACTICE_COLOR }
+    : rarityOf(series.rarity);
+
+/** Single and Twin: practice readings, which cannot become NFTs. */
+export const isPractice = (series: { length: number }) => series.length < 3;
+
 // Rarer first, for grouping a gallery.
 export const RARITY_ORDER: SeriesRarity[] = ['legendary', 'mythic', 'epic', 'common'];
 

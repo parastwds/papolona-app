@@ -117,7 +117,7 @@ const PackageOrderSheet = ({
         {pkg?.title}
       </Text>
       <Text style={styles.text}>
-        We post the meditation stone, the Enigma Prism Triptych and your
+        We post the meditation stone, the original Enigma Prism art and your
         initiation materials to your billing address, unless you change it here.
       </Text>
       <View style={styles.fields}>

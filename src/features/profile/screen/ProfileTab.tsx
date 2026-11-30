@@ -116,7 +116,9 @@ const ProfileTab = () => {
   const statusText = !user
     ? ''
     : user.status === 'member'
-    ? membership.data?.active?.isActive
+    ? membership.data?.creativeInvestor?.active
+      ? 'Creative Investor'
+      : membership.data?.active?.isActive
       ? `Active ${typeTitle ? `${typeTitle} ` : ''}member`
       : `${typeTitle ? `${typeTitle} ` : ''}Member`
     : progress?.complete
@@ -382,7 +384,8 @@ const ProfileTab = () => {
               title="Papolona pennies"
               icon={Coins}
               onPress={() => navigation.navigate(SCREENS.wallet)}
-            />            <View style={styles.menuDivider} />
+            />
+            <View style={styles.menuDivider} />
             <AppMenuItem
               title="Billing info"
               icon={CreditCard}

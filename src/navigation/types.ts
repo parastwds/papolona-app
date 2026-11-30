@@ -33,6 +33,8 @@ export type RootStackParamList = {
   BillingInfo: undefined;
   Donate: undefined;
   Wallet: undefined;
+  Artwork: { id: string };
+  ArtworkCreate: undefined;
   Purchases: undefined;
   HelpInformation: undefined;
 

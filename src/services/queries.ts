@@ -29,6 +29,9 @@ import {
   fetchActiveSeries,
   fetchMembership,
   fetchWallet,
+  fetchOffers,
+  fetchMyArt,
+  fetchArtwork,
   fetchPennyHistory,
   fetchBilling,
   fetchPurchases,
@@ -484,6 +487,30 @@ export function useMemberProfile(id: string) {
 }
 
 // Requests to see the user's readings and NFTs, for their notifications.
+// Offers on the user's NFTs (received) and their own (sent).
+export function useOffers(enabled = true) {
+  useRefetchOnScreenFocus(queryKeys.offers);
+  return useQuery({
+    queryKey: queryKeys.offers,
+    queryFn: fetchOffers,
+    staleTime: 0,
+    refetchInterval: 60 * SECOND,
+    enabled,
+  });
+}
+
+// The user's own art (as a Creator) and the editions they bought.
+export function useMyArt(enabled = true) {
+  useRefetchOnScreenFocus(queryKeys.myArt);
+  return useQuery({ queryKey: queryKeys.myArt, queryFn: fetchMyArt, staleTime: 0, enabled });
+}
+
+// One artwork: price, editions left, and the viewer's own.
+export function useArtwork(id: string) {
+  useRefetchOnScreenFocus(queryKeys.artwork(id));
+  return useQuery({ queryKey: queryKeys.artwork(id), queryFn: () => fetchArtwork(id), staleTime: 0 });
+}
+
 export function useProfileAccessRequests() {
   useRefetchOnScreenFocus(queryKeys.profileAccessRequests);
   return useQuery({

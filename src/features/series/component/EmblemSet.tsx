@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Hexagon, OctagonX, X } from 'lucide-react-native';
+import { Hexagon, X } from 'lucide-react-native';
 
 import { font, hp, wp } from '@/utils/responsive';
 import { artworkFor, emblemKeyFor, gridFor } from '../artworks';
@@ -34,7 +34,9 @@ type Props = {
 /**
  * A series' butterfly emblems, one for each reading the judge passed, three to
  * a row and as many rows as the series needs (24 is eight rows of three). A
- * complete set is one NFT. Readings still to come show as faint hexagons.
+ * complete set is one NFT. Readings still to come show as faint hexagons; a
+ * reading that failed shows the butterfly it would have earned as a dim grey
+ * silhouette, crossed out in red.
  */
 const EmblemSet = ({
   artworkKey,
@@ -94,13 +96,18 @@ const EmblemSet = ({
                     style={styles.butterfly}
                   />
                 ) : failed.has(index) ? (
-                  // A reading that failed its coherence test: a placeholder.
+                  // A reading that failed its coherence test: the emblem it
+                  // would have earned, as a grey shadow, crossed out.
                   <View style={styles.failedCell}>
-                    <OctagonX
-                      size={iconSize + 4}
-                      color="rgba(226, 160, 154, 0.85)"
-                      strokeWidth={1.5}
+                    <Image
+                      source={artworkFor(emblemKeyFor(artworkKey, index))}
+                      contentFit="contain"
+                      tintColor={FAILED_GREY}
+                      style={styles.failedButterfly}
                     />
+                    <View style={styles.failedMark}>
+                      <X size={10} color="#1A0E0C" strokeWidth={3} />
+                    </View>
                   </View>
                 ) : (
                   <Hexagon
@@ -129,6 +136,9 @@ const EmblemSet = ({
 };
 
 export default EmblemSet;
+
+// The grey of a failed reading's butterfly silhouette.
+const FAILED_GREY = '#8A8F86';
 
 /** A set of emblems full screen, on black, to see each butterfly closely. */
 export const EmblemSetViewer = ({
@@ -200,14 +210,23 @@ const styles = StyleSheet.create({
   latest: { borderWidth: 1.5, borderColor: '#E8D58A', borderRadius: 6 },
   butterfly: { width: '90%', height: '90%' },
   failedCell: {
-    width: '78%',
-    aspectRatio: 1,
+    width: '90%',
+    height: '90%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  failedButterfly: { width: '100%', height: '100%', opacity: 0.35 },
+  // A small red disc with a cross, on the silhouette's lower right.
+  failedMark: {
+    position: 'absolute',
+    right: '4%',
+    bottom: '8%',
+    width: 16,
+    height: 16,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(226, 160, 154, 0.5)',
+    backgroundColor: '#E2A09A',
   },
   viewer: {
     flex: 1,

@@ -34,7 +34,13 @@
         "iosUrlScheme": "com.googleusercontent.apps.706425046060-8mtastnmonpdci08pd1753clfhhu7l29"
       }
     ],
-    "expo-video"
+    "expo-video",
+    [
+      "expo-notifications",
+      {
+        "color": "#D9C77E"
+      }
+    ]
   ],
   "android": {
     "package": "com.anonymous.Papolona",

@@ -5,7 +5,7 @@ import { ArrowRight, Hourglass } from 'lucide-react-native';
 import { font, hp, wp } from '@/utils/responsive';
 import { useActiveSeries, useClueStatus } from '@/services/queries';
 import { NftSeries } from '@/services/session';
-import { rarityOf } from '../artworks';
+import { tierOf } from '../artworks';
 import RarityMark from './RarityMark';
 import RevealGrid from './RevealGrid';
 import { ButterflyProgress } from './Butterfly';
@@ -130,7 +130,7 @@ const SeriesCard = ({
     );
   }
 
-  const rarity = rarityOf(series.rarity);
+  const rarity = tierOf(series);
   return (
     <View style={[styles.card, embedded && styles.cardEmbedded]}>
       {/* The series under way: its grid, how far it has come, and what is next. */}
@@ -146,7 +146,7 @@ const SeriesCard = ({
           <View style={styles.rarity}>
             {series.nftEligible ? (
               <>
-                <RarityMark rarity={series.rarity} size={13} />
+                <RarityMark rarity={series.rarity} length={series.length} size={13} />
                 <Text style={[styles.rarityText, { color: rarity.color }]}>
                   {rarity.label}
                 </Text>

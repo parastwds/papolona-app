@@ -17,7 +17,8 @@ import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
 import { queryKeys } from '@/services/queryKeys';
-import { donate, formatPennies } from '@/services/session';
+import { useMembership } from '@/services/queries';
+import { donate, formatPrice } from '@/services/session';
 import ProfileSubScreen, {
   SUB_COLORS,
   SubSection,
@@ -26,31 +27,43 @@ import ProfileSubScreen, {
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-// Gifts are in Papolona pennies, like everything in the app.
-const PRESETS = [100, 250, 500, 1000, 2500, 5000];
+// A gift is real money, in euros (not pennies), like penny packs.
+const CURRENCY = 'EUR';
+const PRESETS = [500, 1000, 2500, 5000, 10000];
 const MIN_CENTS = 100;
-const MAX_CENTS = 1000000;
+// Up to 100,000: enough for a gift that makes a member a Creative Investor.
+const MAX_CENTS = 10000000;
 
-const money = formatPennies;
+const money = (amountCents: number) =>
+  formatPrice({ amountCents, currency: CURRENCY });
 
-/** Whole pennies typed in the field; null when it isn't an amount. */
+/** Whole euros typed in the field, as cents; null when it isn't an amount. */
 const toCents = (text: string) => {
-  const value = Number(text.replace(/[,\s]/g, ''));
-  return Number.isInteger(value) && value > 0 ? value : null;
+  const value = Number(text.replace(',', '.'));
+  return Number.isFinite(value) && value > 0 ? Math.round(value * 100) : null;
 };
 
 /**
  * Support Papolona: a gift of any amount to the ecosystem, from anyone signed
- * in, in pennies. A preset amount or one of the user's own, then a thank-you.
+ * in, in real money (not pennies). A preset amount or one of the user's own,
+ * then a thank-you. Demo payments for now: nobody is charged.
  */
 const Donate = () => {
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
-  const [preset, setPreset] = useState<number | null>(500);
+  const [preset, setPreset] = useState<number | null>(2500);
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [given, setGiven] = useState<number | null>(null);
+  const [madeInvestor, setMadeInvestor] = useState(false);
+  const membership = useMembership();
+  const ci = membership.data?.isMember
+    ? membership.data.creativeInvestor
+    : undefined;
+  // Still to give within 12 months to become a Creative Investor (members only).
+  const toInvestor =
+    ci && !ci.active ? Math.max(0, ci.thresholdCents - ci.donatedCents) : 0;
 
   const customCents = custom.trim() ? toCents(custom) : null;
   const amount = custom.trim() ? customCents : preset;
@@ -61,10 +74,11 @@ const Donate = () => {
     setBusy(true);
     setMessage('');
     try {
-      await donate(amount);
+      const result = await donate(amount);
       queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
-      queryClient.invalidateQueries({ queryKey: queryKeys.penniesAll });
       queryClient.invalidateQueries({ queryKey: queryKeys.membership });
+      queryClient.invalidateQueries({ queryKey: queryKeys.currentUser });
+      setMadeInvestor(Boolean(result.creativeInvestor));
       setGiven(amount);
     } catch (error) {
       setMessage(
@@ -94,8 +108,16 @@ const Donate = () => {
               platform, its members, research into the method and the projects
               chosen together.
             </Text>
+            {madeInvestor ? (
+              <Text style={[subText.body, styles.center, styles.investor]}>
+                You are now a Creative Investor: every part of Papolona is open
+                to you for a year, with priority for collaborations. See
+                Membership.
+              </Text>
+            ) : null}
             <Text style={[subText.note, styles.center]}>
-              You will find it in Membership & purchases.
+              Demo payment: nobody was charged. You will find it in Membership &
+              purchases.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -130,6 +152,13 @@ const Donate = () => {
         >
           <Text style={styles.link}>Where Papolona's share goes</Text>
         </Pressable>
+        {toInvestor > 0 && ci ? (
+          <Text style={[subText.note, styles.investorNote]}>
+            Members who give {money(ci.thresholdCents)} within 12 months become
+            Creative Investors for a year
+            {ci.donatedCents > 0 ? `: ${money(toInvestor)} to go.` : '.'}
+          </Text>
+        ) : null}
       </SubSection>
 
       <SubSection title="Choose an amount">
@@ -163,17 +192,17 @@ const Donate = () => {
           Or your own amount
         </Text>
         <View style={[styles.field, custom.trim() && styles.fieldOn]}>
+          <Text style={styles.currency}>€</Text>
           <TextInput
-            accessibilityLabel="Your own amount in pennies"
+            accessibilityLabel="Your own amount in euros"
             value={custom}
             onChangeText={setCustom}
-            keyboardType="number-pad"
-            placeholder="e.g. 750"
+            keyboardType="decimal-pad"
+            placeholder="e.g. 15"
             placeholderTextColor={SUB_COLORS.faint}
             maxLength={8}
             style={styles.input}
           />
-          <Text style={styles.currency}>pennies</Text>
         </View>
         {custom.trim() && !valid ? (
           <Text style={[subText.note, styles.warn]}>
@@ -203,14 +232,9 @@ const Donate = () => {
             </View>
           )}
         </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => navigation.navigate(SCREENS.wallet)}
-          hitSlop={6}
-          style={({ pressed }) => [styles.more, styles.centerSelf, pressed && styles.pressed]}
-        >
-          <Text style={styles.link}>Your pennies</Text>
-        </Pressable>
+        <Text style={[subText.note, styles.center]}>
+          Demo payment: nobody is charged.
+        </Text>
         {message ? (
           <Text style={[subText.error, styles.center]}>{message}</Text>
         ) : null}
@@ -224,7 +248,6 @@ export default Donate;
 const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   center: { textAlign: 'center' },
-  centerSelf: { alignSelf: 'center' },
   warn: { color: SUB_COLORS.red },
   more: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' },
   link: { color: SUB_COLORS.gold, fontSize: font(15), fontWeight: '600' },
@@ -257,7 +280,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   fieldOn: { borderColor: SUB_COLORS.gold },
-  currency: { marginLeft: 8, color: SUB_COLORS.gold, fontSize: font(16) },
+  currency: { marginRight: 8, color: SUB_COLORS.gold, fontSize: font(20) },
   input: {
     flex: 1,
     padding: 0,
@@ -275,6 +298,8 @@ const styles = StyleSheet.create({
   },
   // The thank-you centres its content; the button still spans the width.
   doneButton: { alignSelf: 'stretch' },
+  investor: { color: SUB_COLORS.gold },
+  investorNote: { marginTop: hp(10) },
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   buttonText: {
     color: SUB_COLORS.onGold,

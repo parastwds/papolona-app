@@ -29,6 +29,9 @@ export const SCREENS = {
   donate: 'Donate',
   // Papolona pennies: the balance, the daily bonus, packs and history.
   wallet: 'Wallet',
+  // A Creator's artwork sold as editions, and offering a new one.
+  artwork: 'Artwork',
+  artworkCreate: 'ArtworkCreate',
 
   // Discover
   pyramidArtStory: 'PyramidArtStory',

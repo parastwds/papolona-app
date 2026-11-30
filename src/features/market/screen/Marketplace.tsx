@@ -18,7 +18,7 @@ import { getErrorMessage } from '@/services/api';
 import { useMarket, useMembership } from '@/services/queries';
 import { formatPrice, type Listing } from '@/services/session';
 import ScreenHeader, { GOLD } from '@/features/artwork/component/ScreenHeader';
-import { rarityOf } from '@/features/series/artworks';
+import { tierOf } from '@/features/series/artworks';
 import EmblemTile, {
   EMBLEM_COLUMNS,
   EMBLEM_GAP,
@@ -91,7 +91,7 @@ const Marketplace = ({ navigation }: Props) => {
         subnote={
           inAuction(item) ? `Auction · ${auctionTimeLeftShort(item)}` : undefined
         }
-        accessibilityLabel={`${rarityOf(item.series.rarity).label} NFT by ${
+        accessibilityLabel={`${tierOf(item.series).label} NFT by ${
           item.seller.name
         }, ${listingNote(item)}${
           inAuction(item) ? `, Collectors’ auction, ${auctionTimeLeft(item)}` : ''

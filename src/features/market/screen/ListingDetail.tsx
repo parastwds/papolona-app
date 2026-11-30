@@ -25,7 +25,7 @@ import { buyListing, cancelListing, placeBid } from '@/services/session';
 import ScreenHeader, { GOLD } from '@/features/artwork/component/ScreenHeader';
 import MessageRequestSheet from '@/features/messages/component/MessageRequestSheet';
 import PennyBalance from '@/features/pennies/component/PennyBalance';
-import { rarityOf } from '@/features/series/artworks';
+import { tierOf } from '@/features/series/artworks';
 import RarityMark from '@/features/series/component/RarityMark';
 import EmblemSet, {
   EmblemSetViewer,
@@ -157,7 +157,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
     }
     const listing = query.data;
     const { series } = listing;
-    const rarity = rarityOf(series.rarity);
+    const rarity = tierOf(series);
     const price = listingPrice(listing);
     const open = listing.status === 'active';
     const auction = listing.auction;
@@ -178,7 +178,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
       [
         'Category',
         <View key="c" style={styles.factInline}>
-          <RarityMark rarity={series.rarity} size={14} />
+          <RarityMark rarity={series.rarity} length={series.length} size={14} />
           <Text style={[styles.factValue, { color: rarity.color }]}>
             {rarity.label}
           </Text>
@@ -482,7 +482,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
         <ScreenHeader
           title={
             query.data
-              ? `${rarityOf(query.data.series.rarity).label} ${
+              ? `${tierOf(query.data.series).label} ${
                   query.data.status === 'sold'
                     ? 'sold'
                     : query.data.status !== 'active'

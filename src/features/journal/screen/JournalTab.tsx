@@ -59,14 +59,11 @@ import {
   useWallet,
 } from '@/services/queries';
 import { queryKeys } from '@/services/queryKeys';
+import { askForPushOnce } from '@/services/push';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import SeriesBox from '@/features/series/component/SeriesBox';
-import {
-  failedTilesOf,
-  hasEmblems,
-  rarityOf,
-} from '@/features/series/artworks';
+import { failedTilesOf, hasEmblems, rarityOf, tierOf } from '@/features/series/artworks';
 import EmblemTile, { EMBLEM_GAP } from '@/features/series/component/EmblemTile';
 import ActiveThreads, { DiscoveryItem } from '../component/ActiveThreads';
 import JournalCalendar from '../component/JournalCalendar';
@@ -164,6 +161,19 @@ const JournalTab = () => {
   const [judgedSeries, setJudgedSeries] = useState<NftSeries | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>('idle');
   const [statusMessage, setStatusMessage] = useState('');
+  // Why START did not draw a clue (the quantum source down, out of pennies…),
+  // shown under the button; and whether it was for lack of pennies.
+  const [drawError, setDrawError] = useState<{ message: string; pennies: boolean } | null>(null);
+  // When the rating sheet closes after a reading, push notifications are offered (once, ever).
+  const ratingWasOpen = useRef(false);
+  useEffect(() => {
+    if (sheet === 'rating') {
+      ratingWasOpen.current = true;
+    } else if (ratingWasOpen.current && sheet === null) {
+      ratingWasOpen.current = false;
+      askForPushOnce().catch(() => undefined);
+    }
+  }, [sheet]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
   const queryClient = useQueryClient();
@@ -586,6 +596,7 @@ ${text}` : text,
     Keyboard.dismiss();
     setIsGeneratingClue(true);
     setStatusMessage('');
+    setDrawError(null);
     try {
       const result = await generateClueString(asked);
       // Paid in pennies.
@@ -638,9 +649,11 @@ ${text}` : text,
       ) {
         clueStatus.refetch();
       }
-      setStatusMessage(
-        getErrorMessage(error, 'Could not draw a clue. Please try again.'),
-      );
+      // Under START, where the member is looking; nothing was charged.
+      setDrawError({
+        message: getErrorMessage(error, 'Could not draw a clue. Please try again.'),
+        pennies: error instanceof ApiRequestError && error.code === 'NOT_ENOUGH_PENNIES',
+      });
     } finally {
       setIsGeneratingClue(false);
     }
@@ -1291,6 +1304,25 @@ ${text}` : text,
             )}
           </Pressable>
         </View>
+        {drawError ? (
+          <View accessibilityLiveRegion="polite" style={styles.drawError}>
+            <Text style={styles.drawErrorText}>{drawError.message}</Text>
+            {drawError.pennies ? (
+              <Pressable
+                accessibilityRole="link"
+                hitSlop={8}
+                onPress={() => navigation.navigate(SCREENS.wallet)}
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <Text style={styles.linkText}>Buy pennies</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.drawErrorHint}>
+                Nothing was charged. Tap START to try again.
+              </Text>
+            )}
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -1547,7 +1579,8 @@ ${text}` : text,
         </View>
         <Text style={styles.unfinishedNote}>
           The emblems you earned stay with you, but an unfinished series cannot
-          be converted into an NFT. A failed reading shows as a placeholder.
+          be converted into an NFT. A faint hexagon is a reading never done; a
+          grey butterfly crossed out in red is the reading that failed.
         </Text>
         <View style={[styles.unfinishedGrid, { columnGap: EMBLEM_GAP }]}>
           {unfinishedSeries.map(item => {
@@ -1565,7 +1598,7 @@ ${text}` : text,
                 subnote={`${item.revealedCount} of ${item.length} emblems`}
                 accessibilityLabel={`${
                   item.status === 'failed' ? 'Failed' : 'Unfinished'
-                } ${rarityOf(item.rarity).label} series, ${
+                } ${tierOf(item).label} series, ${
                   item.revealedCount
                 } of ${item.length} emblems. Open.`}
                 onPress={() =>
@@ -2340,6 +2373,17 @@ const styles = StyleSheet.create({
   },
   threadList: {},
   unfinishedCount: { color: COLORS.muted, fontSize: font(15) },
+  drawError: {
+    marginTop: hp(10),
+    padding: 12,
+    gap: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(226, 160, 154, 0.45)',
+    backgroundColor: 'rgba(226, 160, 154, 0.08)',
+  },
+  drawErrorText: { color: COLORS.danger, fontSize: font(14), lineHeight: font(20) },
+  drawErrorHint: { color: COLORS.muted, fontSize: font(13) },
   pennyHint: { alignSelf: 'flex-start', marginTop: hp(6), marginBottom: hp(8) },
   pennyHintText: { color: COLORS.faint, fontSize: font(12) },
   unfinishedNote: {

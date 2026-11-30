@@ -19,7 +19,7 @@ import { getErrorMessage } from '@/services/api';
 import { queryKeys } from '@/services/queryKeys';
 import { useSeriesOptions } from '@/services/queries';
 import { SeriesOption, startSeries } from '@/services/session';
-import { gridFor, rarityOf } from '../artworks';
+import { gridFor, rarityOf, tierOf } from '../artworks';
 import RarityMark from '../component/RarityMark';
 import ScreenHeader from '@/features/artwork/component/ScreenHeader';
 import RevealGrid from '../component/RevealGrid';
@@ -64,7 +64,7 @@ const StartSeries = ({ navigation }: Props) => {
     }
     return options.data.options.map(option => {
       const isSelected = selected?.length === option.length;
-      const rarity = rarityOf(option.rarity);
+      const rarity = tierOf(option);
       return (
         <Pressable
           key={option.length}
@@ -101,7 +101,7 @@ const StartSeries = ({ navigation }: Props) => {
               </Text>
               {option.nftEligible ? (
                 <>
-                  <RarityMark rarity={option.rarity} size={13} />
+                  <RarityMark rarity={option.rarity} length={option.length} size={13} />
                   <Text style={[styles.rarityText, { color: rarity.color }]}>
                     {rarity.label}
                   </Text>

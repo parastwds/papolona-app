@@ -16,7 +16,7 @@ import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
 import { useWallTile } from '@/services/queries';
-import { rarityOf, readingLevelOf } from '@/features/series/artworks';
+import { readingLevelOf, tierOf } from '@/features/series/artworks';
 import EmblemSet, {
   EmblemSetViewer,
 } from '@/features/series/component/EmblemSet';
@@ -84,7 +84,7 @@ const WallTile = ({ navigation, route }: Props) => {
       );
     }
     const { tile, readings } = query.data;
-    const rarity = rarityOf(tile.rarity);
+    const rarity = tierOf(tile);
     const maker = tile.creator ?? tile.owner;
     const sold = maker.id !== tile.owner.id;
     const openGallery = (member: { id: string; name: string }) =>
@@ -241,7 +241,7 @@ const WallTile = ({ navigation, route }: Props) => {
   const title = query.data
     ? `${(query.data.tile.creator ?? query.data.tile.owner).name}'s ${(
         readingLevelOf(query.data.tile.rarity)?.name ??
-        rarityOf(query.data.tile.rarity).label
+        tierOf(query.data.tile).label
       ).toLowerCase()}`
     : 'Artwork';
 

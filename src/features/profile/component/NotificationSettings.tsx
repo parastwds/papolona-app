@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   StyleSheet,
   Switch,
@@ -14,6 +15,7 @@ import { font, hp, wp } from '@/utils/responsive';
 import { getErrorMessage } from '@/services/api';
 import { queryKeys } from '@/services/queryKeys';
 import { useUserSettings } from '@/services/queries';
+import { registerForPush, type PushStatus } from '@/services/push';
 import {
   RowDivider,
   SUB_COLORS as COLORS,
@@ -54,6 +56,25 @@ const NOTIFICATION_ROWS: {
   },
 ];
 
+const PUSH_ROWS: {
+  key: keyof NonNullable<UserSettings['push']>;
+  title: string;
+  description: string;
+}[] = [
+  { key: 'readings', title: 'Readings', description: 'Your daily reading, a reading’s last hour and your reminders.' },
+  { key: 'messages', title: 'Messages', description: 'Messages, message requests and requests to see your profile.' },
+  { key: 'market', title: 'Marketplace', description: 'Offers on your NFTs, bids, auctions and sales.' },
+  { key: 'membership', title: 'Membership', description: 'Staying active, and your membership.' },
+];
+
+const PUSH_STATUS: Record<PushStatus, string> = {
+  on: 'On for this phone.',
+  undetermined: 'Off. Turn them on to hear about messages, offers and your readings.',
+  denied: 'Turned off for Papolona in your phone’s settings: turn them on there.',
+  unconfigured: 'Not set up in this build of the app yet.',
+  error: 'Could not reach the notification service. Try again later.',
+};
+
 const TIME_STEP = 15;
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -64,6 +85,22 @@ const NotificationSettings = ({ timeZone }: { timeZone: string }) => {
   const [time, setTime] = useState<string | null>(null);
   const [savingTime, setSavingTime] = useState(false);
   const [message, setMessage] = useState('');
+  // Where push stands on this phone, and turning it on.
+  const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
+  const [turningOn, setTurningOn] = useState(false);
+  useEffect(() => {
+    registerForPush()
+      .then(setPushStatus)
+      .catch(() => setPushStatus('error'));
+  }, []);
+  const turnOnPush = async () => {
+    setTurningOn(true);
+    try {
+      setPushStatus(await registerForPush({ ask: true }));
+    } finally {
+      setTurningOn(false);
+    }
+  };
 
   const save = async (changes: UserSettingsChanges) => {
     const previous = queryClient.getQueryData<UserSettings>(
@@ -74,6 +111,16 @@ const NotificationSettings = ({ timeZone }: { timeZone: string }) => {
         ...previous,
         ...(changes.reminderTime && { reminderTime: changes.reminderTime }),
         notifications: { ...previous.notifications, ...changes.notifications },
+        ...(changes.push && {
+          push: {
+            readings: true,
+            messages: true,
+            market: true,
+            membership: true,
+            ...previous.push,
+            ...changes.push,
+          },
+        }),
       });
     }
     setMessage('');
@@ -178,7 +225,62 @@ const NotificationSettings = ({ timeZone }: { timeZone: string }) => {
     ));
   };
 
+  const renderPush = () => {
+    const push = settings.data?.push ?? { readings: true, messages: true, market: true, membership: true };
+    return (
+      <>
+        <Text style={subText.rowDescription}>
+          {pushStatus ? PUSH_STATUS[pushStatus] : 'Checking…'}
+        </Text>
+        {pushStatus === 'undetermined' || pushStatus === 'error' ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={turningOn}
+            onPress={turnOnPush}
+            style={({ pressed }) => [styles.pushButton, pressed && styles.pressed]}
+          >
+            {turningOn ? (
+              <ActivityIndicator color={COLORS.onGold} />
+            ) : (
+              <Text style={styles.pushButtonText}>Turn on push notifications</Text>
+            )}
+          </Pressable>
+        ) : pushStatus === 'denied' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => Linking.openSettings()}
+            style={({ pressed }) => [styles.pushLink, pressed && styles.pressed]}
+          >
+            <Text style={styles.pushLinkText}>Open your phone’s settings</Text>
+          </Pressable>
+        ) : null}
+        {settings.data
+          ? PUSH_ROWS.map(row => (
+              <View key={row.key}>
+                <RowDivider />
+                <View style={styles.toggleRow}>
+                  <View style={styles.toggleText}>
+                    <Text style={subText.rowTitle}>{row.title}</Text>
+                    <Text style={subText.rowDescription}>{row.description}</Text>
+                  </View>
+                  <Switch
+                    value={push[row.key]}
+                    onValueChange={value => save({ push: { [row.key]: value } })}
+                    trackColor={{ false: 'rgba(220, 224, 214, 0.22)', true: COLORS.goldSolid }}
+                    thumbColor={COLORS.cream}
+                    accessibilityLabel={`Push notifications: ${row.title}`}
+                  />
+                </View>
+              </View>
+            ))
+          : null}
+      </>
+    );
+  };
+
   return (
+    <>
+    <SubSection title="Push notifications">{renderPush()}</SubSection>
     <SubSection title="Email notifications">
       {renderRows()}
       {message ? (
@@ -188,6 +290,7 @@ const NotificationSettings = ({ timeZone }: { timeZone: string }) => {
         Email times are in {timeZone.replace(/_/g, ' ')}.
       </Text>
     </SubSection>
+    </>
   );
 };
 
@@ -196,6 +299,19 @@ export default NotificationSettings;
 const STEP_RIPPLE = { color: COLORS.ripple, borderless: true, radius: 22 };
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.8 },
+  pushButton: {
+    minHeight: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: hp(12),
+    marginBottom: hp(6),
+    borderRadius: 23,
+    backgroundColor: COLORS.goldSolid,
+  },
+  pushButtonText: { color: COLORS.onGold, fontSize: font(15), fontWeight: '700' },
+  pushLink: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' },
+  pushLinkText: { color: COLORS.gold, fontSize: font(15), fontWeight: '600' },
   loading: { marginVertical: hp(16) },
   message: { marginTop: hp(8) },
   footnote: { marginTop: hp(8) },

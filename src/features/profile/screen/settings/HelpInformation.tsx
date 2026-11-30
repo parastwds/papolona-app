@@ -99,8 +99,8 @@ const HelpInformation = () => {
             limit. Your apprenticeship is complete once the {days} days are up
             and you have passed at least {required} readings, in a multiple of{' '}
             {multiple} ({required}, {required + multiple},{' '}
-            {required + 2 * multiple}…). Then
-            you can join the collective, free, and choose your membership.
+            {required + 2 * multiple}…). Then you can join the collective, free,
+            and choose your membership.
           </Text>
           <Text style={subText.body}>
             Members may start a series of readings: Single (1) and Twin (2) for
@@ -114,13 +114,13 @@ const HelpInformation = () => {
           </Text>
           <Text style={subText.body}>
             Active members have received the Sensitisation Package (the
-            meditation stone, the Enigma Prism Triptych, initiation materials
-            and a retreat stay at Château de Puycharnaud) and convert at least
-            one emblem every 60 days. The retreat at Château de Puycharnaud is
-            by application, from the Marketplace. Only active members can sell
-            NFTs on the marketplace in Discover, where anyone can buy them;
-            Papolona keeps half of each sale. Payments are demo payments for
-            now.
+            meditation stone, original Enigma Prism art by Mark Dolamore,
+            initiation materials and a retreat stay at Château de Puycharnaud)
+            and convert at least one emblem every 60 days. The retreat at
+            Château de Puycharnaud is by application, from the Marketplace. Only
+            active members can sell NFTs on the marketplace in Discover, where
+            anyone can buy them; Papolona keeps half of each sale. Payments are
+            demo payments for now.
           </Text>
           <Text style={subText.body}>
             Each completed emblem is private until you make it public with the
@@ -158,25 +158,47 @@ const HelpInformation = () => {
         <RowDivider inset="gutter" />
         <Topic title="Our constitution">
           <Text style={subText.body}>
-            Papolona exists to transform personal insight into collective value.
+            Papolona exists to turn personal insight into collective value.
+            These articles set out how members and Papolona share in what is
+            made together.
           </Text>
-          <Text style={subText.body}>
-            Every Papolona-certified NFT is the joint work of two contributors:
-            the member, whose readings and interpretations give it meaning, and
-            the Papolona ecosystem, which provides the method, the quantum clue
-            source, AI validation, certification, the marketplace and long-term
-            stewardship. Neither exists in its marketable form without the
-            other.
-          </Text>
-          <Text style={subText.body}>
-            Papolona and the creator are therefore co-originators of every
-            certified NFT. Papolona acts as the member's agent, every sale is
-            completed through Papolona, and revenue from those sales is shared
-            equally between the creator and the ecosystem. Members remain free
-            to promote their own work. Papolona recommends a minimum resale
-            price for each level; the seller can negotiate the final price,
-            provided it is no lower.
-          </Text>
+          {[
+            [
+              '1. Co-origination',
+              'Every Papolona-certified NFT has two originators: the member, whose readings and interpretations give it meaning, and the Papolona ecosystem, which provides the method, the quantum clue source, AI validation, certification, the marketplace and long-term stewardship. Neither exists in its marketable form without the other.',
+            ],
+            [
+              '2. Papolona as agent',
+              'Papolona acts as the member’s agent. Every sale of a certified NFT, whether at auction, at a fixed price or by an accepted offer, is completed through Papolona.',
+            ],
+            [
+              '3. Equal shares',
+              'The proceeds of every sale are shared equally: half to the member who sells, half to the ecosystem. The same applies to editions of a Creator’s own artwork sold through Papolona.',
+            ],
+            [
+              '4. Fair prices',
+              'Papolona recommends a minimum price for each level. The seller sets the final price, provided it is not lower than that minimum.',
+            ],
+            [
+              '5. Collectors first',
+              'A new NFT is first offered to Collector members in an auction lasting 30 days. If no Collector bids, it is then offered to everyone at its asking price.',
+            ],
+            [
+              '6. Freedom to promote',
+              'Members are free to promote their own work, inside Papolona and beyond it.',
+            ],
+            [
+              '7. Stewardship',
+              'Papolona’s half is reinvested in the ecosystem, as set out under “Where Papolona’s share goes”, and its use will be published and reviewed.',
+            ],
+          ].map(([title, text]) => (
+            <View key={title} style={styles.article}>
+              <Text style={[subText.rowTitle, styles.articleTitle]}>
+                {title}
+              </Text>
+              <Text style={subText.body}>{text}</Text>
+            </View>
+          ))}
         </Topic>
         <RowDivider inset="gutter" />
         <Topic title="Where Papolona's share goes">
@@ -226,6 +248,8 @@ const HelpInformation = () => {
 export default HelpInformation;
 
 const styles = StyleSheet.create({
+  article: { gap: hp(4) },
+  articleTitle: { color: '#E8D58A' },
   topicRow: {
     minHeight: 56,
     flexDirection: 'row',

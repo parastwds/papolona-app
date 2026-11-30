@@ -47,7 +47,7 @@ import ProfileSubScreen, {
   subText,
 } from '@/features/profile/component/ProfileSubScreen';
 import { font, hp, wp } from '@/utils/responsive';
-import { failedTilesOf, hasEmblems, rarityOf } from '../artworks';
+import { failedTilesOf, hasEmblems, tierOf } from '../artworks';
 import RarityMark from '../component/RarityMark';
 import { activeSummary } from '@/features/collect/component/ActiveBanner';
 import PennyBalance from '@/features/pennies/component/PennyBalance';
@@ -285,7 +285,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
 
   // What it is, as label and value, the way the Profile tab lists an account.
   const renderFacts = (item: NftSeries) => {
-    const rarity = rarityOf(item.rarity);
+    const rarity = tierOf(item);
     return (
       <View style={styles.facts}>
         {item.reference ? (
@@ -303,7 +303,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           style={styles.factRow}
         >
           <Text style={styles.factLabel}>Category</Text>
-          <RarityMark rarity={item.rarity} size={14} />
+          <RarityMark rarity={item.rarity} length={item.length} size={14} />
           <Text style={[styles.factValue, { color: rarity.color }]}>
             {rarity.label}
           </Text>
@@ -742,7 +742,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
             artworkKey={series.artworkKey}
             length={series.length}
             revealedTiles={series.revealedTiles}
-            label={`${rarityOf(series.rarity).label} Papolona emblem`}
+            label={`${tierOf(series).label} Papolona emblem`}
             onClose={() => setZoomed(false)}
           />
         )}
@@ -754,7 +754,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
     <ProfileSubScreen
       title={
         series?.nftEligible
-          ? rarityOf(series.rarity).label
+          ? tierOf(series).label
           : series
           ? `${series.length}-reading series`
           : 'Series'
