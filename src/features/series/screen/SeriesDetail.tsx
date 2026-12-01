@@ -14,6 +14,7 @@ import {
   Check,
   ChevronRight,
   Globe,
+  Hourglass,
   Maximize2,
   ShieldCheck,
   Store,
@@ -346,7 +347,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
       ? formatPrice(item.conversionPrice)
       : null;
     const nftStatus = item.convertedAt
-      ? item.acquired
+      ? item.adoptedAt
+        ? `NFT since ${shortDate(item.adoptedAt)} · adopted from its maker`
+        : item.acquired
         ? 'Bought on the marketplace'
         : `NFT since ${shortDate(item.convertedAt)}${
             item.mintChoice === 'mint_poc' ? ' · POC ecosystem' : ''
@@ -378,6 +381,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
                 }
           }
         />
+        {renderAdoption(item)}
         <RowDivider inset="icon" />
         <ActionRow
           icon={Store}
@@ -427,6 +431,48 @@ const SeriesDetail = ({ navigation, route }: Props) => {
     );
   };
 
+  // Unconverted: protected for 30 days after it is completed, then open to adoption by Collectors.
+  // Adopted (by this owner): from whom.
+  const renderAdoption = (item: NftSeries) => {
+    if (item.adoptedAt) {
+      return (
+        <>
+          <RowDivider inset="icon" />
+          <ActionRow
+            icon={Hourglass}
+            title="Adopted"
+            status={`Adopted on ${shortDate(item.adoptedAt)}. Its maker earns a royalty each time it sells.`}
+          />
+        </>
+      );
+    }
+    if (!item.protectedUntil) return null;
+    const open = new Date(item.protectedUntil) <= new Date();
+    // Explorers can't convert: they upgrade to keep it theirs.
+    const keep =
+      membership.data?.canProfit === false
+        ? 'Upgrade to Creator or Collector and convert it to keep it yours.'
+        : open
+        ? 'Convert it to keep it yours.'
+        : 'Convert it by then to keep it yours.';
+    return (
+      <>
+        <RowDivider inset="icon" />
+        <ActionRow
+          icon={Hourglass}
+          title={open ? 'Open to adoption' : 'Protected'}
+          status={
+            open
+              ? `Since ${shortDate(item.protectedUntil)}: Collectors can adopt it. ${keep}`
+              : `Until ${shortDate(item.protectedUntil)}. ${keep}`
+          }
+          action="Details"
+          onPress={() => navigation.navigate(SCREENS.adoption, { seriesId: item.id })}
+        />
+      </>
+    );
+  };
+
   // Public or private on the collective artwork: the member's choice, except
   // that a series for sale stays public. Public ones open on the artwork.
   const renderVisibility = (item: NftSeries, unfinished: boolean) => {
@@ -439,7 +485,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
       : isPublic
       ? `Public since ${shortDate(
           item.publishedAt!,
-        )}: anyone can see it in Discover`
+        )}: anyone can see its emblems in Discover`
       : 'Private: only you can see it';
     return (
       <>

@@ -20,9 +20,9 @@ import { readingLevelOf, tierOf } from '@/features/series/artworks';
 import EmblemSet, {
   EmblemSetViewer,
 } from '@/features/series/component/EmblemSet';
-import { CLUE_FONT } from '@/theme/fonts';
 import { font, hp, wp } from '@/utils/responsive';
 import ScreenHeader, { GOLD } from '../component/ScreenHeader';
+import SeriesReadings from '../component/SeriesReadings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WallTile'>;
 
@@ -182,48 +182,11 @@ const WallTile = ({ navigation, route }: Props) => {
         <Text style={styles.body}>
           Each emblem above is one of these readings, passed by {maker.name}.
         </Text>
-        {readings.length === 0 ? (
-          <Text style={[styles.body, styles.empty]}>
-            No readings are recorded for this emblem.
-          </Text>
-        ) : (
-          readings.map((reading, index) => (
-            <View key={reading.id} style={styles.reading}>
-              <View style={styles.readingHead}>
-                <Text style={styles.readingNumber}>
-                  {index + 1} of {readings.length}
-                </Text>
-                <Text style={styles.readingDate}>
-                  {formatDate(reading.generatedAt)}
-                </Text>
-              </View>
-              <Text style={styles.readingClue}>{reading.clue}</Text>
-              {reading.interpretation ? (
-                <>
-                  <Text style={styles.label}>Interpretation</Text>
-                  <Text style={styles.text}>{reading.interpretation}</Text>
-                </>
-              ) : null}
-              {reading.parts.length > 0 ? (
-                <>
-                  <Text style={styles.label}>The clue, part by part</Text>
-                  {reading.parts.map(part => (
-                    <Text key={part.part} style={styles.text}>
-                      <Text style={styles.part}>{part.part}</Text>{' '}
-                      {part.meaning}
-                    </Text>
-                  ))}
-                </>
-              ) : null}
-              {reading.feedback ? (
-                <>
-                  <Text style={styles.label}>The judge</Text>
-                  <Text style={styles.text}>{reading.feedback}</Text>
-                </>
-              ) : null}
-            </View>
-          ))
-        )}
+        <SeriesReadings
+          readings={readings}
+          hidden={!!query.data.readingsHidden}
+          judgement={query.data.judgement}
+        />
 
         {zoomed && (
           <EmblemSetViewer
@@ -331,38 +294,5 @@ const styles = StyleSheet.create({
     fontFamily: 'serif',
     fontSize: font(20),
   },
-  empty: { marginTop: hp(12) },
-  // A quiet box per reading: a dark wash on the artwork and one thin edge.
-  reading: {
-    marginTop: hp(14),
-    gap: 6,
-    padding: wp(14),
-    borderWidth: 1,
-    borderColor: 'rgba(161, 190, 148, 0.22)',
-    borderRadius: 14,
-    backgroundColor: 'rgba(4, 10, 7, 0.55)',
-  },
-  readingHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  readingNumber: { color: MUTED, fontSize: font(12) },
-  readingDate: { color: MUTED, fontSize: font(12) },
-  readingClue: {
-    color: CREAM,
-    fontFamily: CLUE_FONT,
-    fontSize: font(24),
-    letterSpacing: 2,
-  },
-  label: {
-    marginTop: 6,
-    color: GOLD,
-    fontSize: font(11),
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  part: { color: GOLD, fontWeight: '700' },
-  text: { color: CREAM, fontSize: font(14), lineHeight: font(20) },
   body: { color: MUTED, fontSize: font(14), lineHeight: font(20) },
 });

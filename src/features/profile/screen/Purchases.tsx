@@ -178,6 +178,11 @@ const describe = (p: Purchase) => {
         title: 'NFT conversion',
         text: label ? `Your ${label} emblem` : 'An emblem',
       };
+    case 'adoption':
+      return {
+        title: `${label} NFT adopted`.trim(),
+        text: 'Its conversion fee',
+      };
     case 'stone':
       return {
         title: 'Sensitisation Package',

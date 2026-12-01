@@ -36,6 +36,11 @@ export const queryKeys = {
   profileAccessRequests: ['members', 'access-requests'] as const,
   // Offers on members' NFTs: those received and sent.
   offers: ['offers'] as const,
+  // Adoption: series open to adoption, one series, and requests on the user's own. Invalidate ['adoption'].
+  adoptionAll: ['adoption'] as const,
+  adoptionList: ['adoption', 'list'] as const,
+  adoption: (seriesId: string) => ['adoption', 'one', seriesId] as const,
+  adoptionRequests: ['adoption', 'requests'] as const,
   // Creators' art sold as editions: the user's own and bought, and one artwork.
   artAll: ['art'] as const,
   myArt: ['art', 'mine'] as const,

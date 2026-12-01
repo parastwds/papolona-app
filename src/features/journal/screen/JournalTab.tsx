@@ -48,6 +48,7 @@ import {
   formatPennies,
   generateClueString,
   interpretReading,
+  contestReading,
 } from '@/services/session';
 import {
   useActiveSeries,
@@ -63,7 +64,12 @@ import { askForPushOnce } from '@/services/push';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import SeriesBox from '@/features/series/component/SeriesBox';
-import { failedTilesOf, hasEmblems, rarityOf, tierOf } from '@/features/series/artworks';
+import {
+  failedTilesOf,
+  hasEmblems,
+  rarityOf,
+  tierOf,
+} from '@/features/series/artworks';
 import EmblemTile, { EMBLEM_GAP } from '@/features/series/component/EmblemTile';
 import ActiveThreads, { DiscoveryItem } from '../component/ActiveThreads';
 import JournalCalendar from '../component/JournalCalendar';
@@ -84,7 +90,6 @@ const MAX_ENTRY_LENGTH = 50000;
 // Photos per note, as the server allows.
 // The judge needs enough to work with: the split, the meanings and the message.
 const MIN_INTERPRETATION_LENGTH = 15;
-
 
 // Errors that mean listening can't continue, so we stop instead of restarting.
 const FATAL_ERRORS: ExpoSpeechRecognitionErrorCode[] = [
@@ -137,9 +142,7 @@ const JournalTab = () => {
   // Steps opened or closed by hand; the others follow where the day stands.
   const [stepOpen, setStepOpen] = useState<
     Partial<Record<SectionKey, boolean>>
-  >(
-    {},
-  );
+  >({});
   const [isJudging, setIsJudging] = useState(false);
   // Whether any of the interpretation being written came from speaking.
   const [spokeInterpretation, setSpokeInterpretation] = useState(false);
@@ -163,7 +166,10 @@ const JournalTab = () => {
   const [statusMessage, setStatusMessage] = useState('');
   // Why START did not draw a clue (the quantum source down, out of pennies…),
   // shown under the button; and whether it was for lack of pennies.
-  const [drawError, setDrawError] = useState<{ message: string; pennies: boolean } | null>(null);
+  const [drawError, setDrawError] = useState<{
+    message: string;
+    pennies: boolean;
+  } | null>(null);
   // When the rating sheet closes after a reading, push notifications are offered (once, ever).
   const ratingWasOpen = useRef(false);
   useEffect(() => {
@@ -192,13 +198,13 @@ const JournalTab = () => {
   // A reading judged in this visit stays on the question card, with its verdict,
   // until the user asks another question.
   const [keptJudgedId, setKeptJudgedId] = useState<string | null>(null);
-  // A failed reading the user left for a new one, and one they chose to review
-  // and resubmit.
+  // A failed reading the user left for a new one, and one they chose to
+  // contest (rework, for the judge to read again).
   const [leftId, setLeftId] = useState<string | null>(null);
   const [resubmitId, setResubmitId] = useState<string | null>(null);
   // The reading on the question card: the latest clue while it waits for its
   // interpretation (only the latest can be interpreted), a failed one that can
-  // still be resubmitted, or one judged in this visit.
+  // still be contested, or one judged in this visit.
   const shownReading =
     lastClue &&
     lastClue.id !== leftId &&
@@ -207,19 +213,18 @@ const JournalTab = () => {
       keptJudgedId === lastClue.id)
       ? lastClue
       : null;
-  // The clue waits for an interpretation, a first one or a resubmission the
-  // user chose: the composer asks for it, and the AI judges it.
-  // Not once its 12 hours are up: then it has failed.
+  // The clue waits for an interpretation, a first one (within its 12 hours)
+  // or a contest the user chose (within 90 days of failing): the composer asks
+  // for it, and the AI judges it.
   const awaitingInterpretation =
     shownReading !== null &&
-    !shownReading.expired &&
-    (!shownReading.interpretation ||
+    ((!shownReading.interpretation && !shownReading.expired) ||
       (resubmitId === shownReading.id && canResubmit(shownReading)));
-  // Still to be completed (passed): the time left shows on the card.
+  // Still to be judged: the time left shows on the card. A fail closes it.
   const readingOpen =
     shownReading !== null &&
     !shownReading.expired &&
-    (!shownReading.interpretation || canResubmit(shownReading));
+    !shownReading.interpretation;
   const readingDeadline =
     shownReading && readingOpen ? deadlineOf(shownReading) : null;
   // The question comes first: nobody interprets until a clue is drawn for it.
@@ -423,9 +428,7 @@ const JournalTab = () => {
       setMode('text');
       setDraft(current => joinText(current, transcript));
       setSpokeInterpretation(true);
-      setStatusMessage(
-        'Your words are in Write. Check them, then tap Submit.',
-      );
+      setStatusMessage('Your words are in Write. Check them, then tap Submit.');
       return;
     }
     setStatusMessage('Saving to your journal…');
@@ -518,8 +521,10 @@ const JournalTab = () => {
   const onConfirmSuggestion = (text: string) => {
     setSheet(null);
     setDraft(current =>
-      current.trim() ? `${current.trimEnd()}
-${text}` : text,
+      current.trim()
+        ? `${current.trimEnd()}
+${text}`
+        : text,
     );
     setSpokeInterpretation(false);
     openComposer('text');
@@ -651,8 +656,13 @@ ${text}` : text,
       }
       // Under START, where the member is looking; nothing was charged.
       setDrawError({
-        message: getErrorMessage(error, 'Could not draw a clue. Please try again.'),
-        pennies: error instanceof ApiRequestError && error.code === 'NOT_ENOUGH_PENNIES',
+        message: getErrorMessage(
+          error,
+          'Could not draw a clue. Please try again.',
+        ),
+        pennies:
+          error instanceof ApiRequestError &&
+          error.code === 'NOT_ENOUGH_PENNIES',
       });
     } finally {
       setIsGeneratingClue(false);
@@ -660,21 +670,25 @@ ${text}` : text,
   };
 
   // Sends the interpretation of today's clue to the AI judge. A pass counts
-  // toward graduation; a fail may be reviewed and resubmitted, three judgements
-  // in all. The last failed attempt closes the reading (and fails a member's
-  // series).
+  // toward graduation; a fail closes the reading (and fails a member's series).
+  // A failed reading being contested is sent as a contest: judged again, and a
+  // pass makes it a passed reading.
   const submitInterpretation = async () => {
     const text = draft.trim();
     if (isJudging || !lastClue || text.length < MIN_INTERPRETATION_LENGTH)
       return;
+    const contesting = resubmitId === lastClue.id && canResubmit(lastClue);
     Keyboard.dismiss();
     setIsJudging(true);
     setStatusMessage('The judge is reading your interpretation…');
     try {
-      const result = await interpretReading(lastClue.id, {
+      const input = {
         text,
-        source: spokeInterpretation ? 'voice' : 'text',
-      });
+        source: spokeInterpretation ? ('voice' as const) : ('text' as const),
+      };
+      const result = contesting
+        ? await contestReading(lastClue.id, input)
+        : await interpretReading(lastClue.id, input);
       cacheLastClue(result.reading);
       // The verdict stays on the question card until the next question.
       setKeptJudgedId(result.reading.id);
@@ -682,8 +696,8 @@ ${text}` : text,
       // The verdict lands with the question, so that part opens to show it.
       setStepOpen(open => ({ ...open, question: true }));
       // Then asks how the reading felt, once the verdict has had a moment:
-      // only once it is final (passed, or out of attempts).
-      if (!canResubmit(result.reading)) {
+      // after its first judgement, or a contest that passed it.
+      if (!contesting || result.reading.interpretation?.verdict === 'pass') {
         setTimeout(() => setSheet('rating'), 900);
       }
       queryClient.setQueryData<ProbationProgress>(
@@ -692,7 +706,12 @@ ${text}` : text,
       );
       queryClient.invalidateQueries({ queryKey: queryKeys.readings });
       queryClient.invalidateQueries({ queryKey: queryKeys.statsAll });
-      // A pass in a series revealed a tile; the last one completes it.
+      // A pass in a series revealed a tile; the last one completes it. A
+      // contest that passes may bring a failed series back.
+      if (contesting) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.seriesActive });
+        queryClient.invalidateQueries({ queryKey: queryKeys.seriesList });
+      }
       if (result.series) {
         queryClient.setQueryData(
           queryKeys.seriesActive,
@@ -712,6 +731,7 @@ ${text}` : text,
         (error.code === 'ALREADY_JUDGED' ||
           error.code === 'READING_CLOSED' ||
           error.code === 'NO_ATTEMPTS_LEFT' ||
+          error.code === 'CANNOT_CONTEST' ||
           error.code === 'READING_EXPIRED')
       ) {
         clueStatus.refetch();
@@ -727,7 +747,7 @@ ${text}` : text,
     }
   };
 
-  // Reopens a failed interpretation, with its words, to review and resubmit.
+  // Reopens a failed interpretation, with its words, to contest it.
   const startResubmit = (reading: Reading) => {
     setResubmitId(reading.id);
     setDraft(reading.interpretation?.text ?? '');
@@ -1055,8 +1075,6 @@ ${text}` : text,
     if (!result) return null;
     const passed = result.verdict === 'pass';
     const progress = probation.data;
-    const max = reading.maxAttempts ?? MAX_ATTEMPTS;
-    const left = reading.attemptsLeft ?? 0;
     return (
       <View style={styles.verdict}>
         <View style={[styles.verdictBadge, !passed && styles.verdictBadgeFail]}>
@@ -1078,9 +1096,14 @@ ${text}` : text,
           </View>
         )}
         <Text style={styles.verdictFeedback}>{result.feedback}</Text>
-        {!passed && (
+        {passed && reading.passedOnContest ? (
           <Text style={styles.verdictDays}>
-            {reading.expired ? EXPIRED_TEXT : attemptsText(left, max)}
+            Passed on contest: it now counts as a passed reading.
+          </Text>
+        ) : null}
+        {!passed && (
+          <Text style={[styles.verdictDays, styles.verdictFailText]}>
+            {contestText(reading)}
           </Text>
         )}
         {progress && progress.status !== 'member' && (
@@ -1102,10 +1125,12 @@ ${text}` : text,
             {judgedSeries.status === 'completed'
               ? completionText(judgedSeries)
               : judgedSeries.status === 'failed'
-              ? `Your series has failed: this reading failed all ${max} attempts. ${
+              ? `Your series has failed with this reading. ${
                   judgedSeries.revealedCount > 0
                     ? `Its ${judgedSeries.revealedCount} ${
-                        judgedSeries.revealedCount === 1 ? 'emblem stays' : 'emblems stay'
+                        judgedSeries.revealedCount === 1
+                          ? 'emblem stays'
+                          : 'emblems stay'
                       } in your gallery, but it can never become an NFT.`
                     : 'You can start a new series.'
                 }`
@@ -1163,7 +1188,9 @@ ${text}` : text,
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Your clue: ${shownReading.clue.split('').join(' ')}`}
+          accessibilityLabel={`Your clue: ${shownReading.clue
+            .split('')
+            .join(' ')}`}
           onPress={() => setClue(shownReading)}
           style={({ pressed }) => pressed && styles.pressed}
         >
@@ -1191,12 +1218,12 @@ ${text}` : text,
                 {shownReading.prompt
                   ? 'Tap the clue to see your prompt again'
                   : promptOpensAt !== null && promptOpensAt > Date.now()
-                    ? `Split options open 5 minutes after the draw${
-                        prompts ? ` · ${prompts.remaining} left` : ''
-                      }`
-                    : prompts
-                      ? `Tap the clue for a prompt · ${prompts.remaining} left`
-                      : 'Tap the clue for a prompt'}
+                  ? `Split options open 5 minutes after the draw${
+                      prompts ? ` · ${prompts.remaining} left` : ''
+                    }`
+                  : prompts
+                  ? `Tap the clue for a prompt · ${prompts.remaining} left`
+                  : 'Tap the clue for a prompt'}
               </Text>
             </Pressable>
           ) : (
@@ -1221,11 +1248,13 @@ ${text}` : text,
                 ]}
               >
                 <Text style={styles.linkText}>
-                  {shownReading.ratings?.user ? 'Your rating' : 'Rate this reading'}
+                  {shownReading.ratings?.user
+                    ? 'Your rating'
+                    : 'Rate this reading'}
                 </Text>
               </Pressable>
               {awaitingInterpretation ? (
-                // Resubmitting: the words are in the interpretation below.
+                // Contesting: the words are in the interpretation below.
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
@@ -1262,7 +1291,10 @@ ${text}` : text,
             accessibilityRole="link"
             onPress={() => navigation.navigate(SCREENS.wallet)}
             hitSlop={6}
-            style={({ pressed }) => [styles.pennyHint, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.pennyHint,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.pennyHintText}>
               A reading costs {formatPennies(wallet.data.prices.reading)} · you
@@ -1329,7 +1361,7 @@ ${text}` : text,
 
   // What next, once today's reading is judged (or its time ran out): under the
   // notes, so the member journals their conclusions before the next question.
-  // A fail with attempts left may be reviewed and resubmitted instead.
+  // A failed reading may be contested instead.
   const renderNextReading = () => {
     if (!shownReading || awaitingInterpretation) return null;
     if (!shownReading.interpretation && !shownReading.expired) return null;
@@ -1347,7 +1379,10 @@ ${text}` : text,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.primaryButtonText}>REVIEW AND RESUBMIT</Text>
+            <Text style={styles.primaryButtonText}>
+              CONTEST THIS READING · {shownReading.contest?.attemptsLeft ?? 0}{' '}
+              LEFT
+            </Text>
           </Pressable>
         ) : null}
         {/* No daily limit: the next question can follow straight away. */}
@@ -1363,7 +1398,9 @@ ${text}` : text,
         >
           <Text
             style={
-              resubmittable ? styles.secondaryDrawText : styles.primaryButtonText
+              resubmittable
+                ? styles.secondaryDrawText
+                : styles.primaryButtonText
             }
           >
             START NEW READING
@@ -1452,18 +1489,17 @@ ${text}` : text,
             id: 'question',
             title: clueDrawn ? 'Your question' : 'Ask your question',
             content: renderTodaysReading(),
-            summary:
-              shownReading
-                ? `${shownReading.clue} · ${
-                    judged?.verdict === 'pass'
-                      ? 'Passed'
-                      : shownReading.expired
-                      ? 'Time is up'
-                      : judged
-                      ? 'Not passed'
-                      : 'Not interpreted yet'
-                  }`
-                : 'Ask a question, or leave it blank, and tap START',
+            summary: shownReading
+              ? `${shownReading.clue} · ${
+                  judged?.verdict === 'pass'
+                    ? 'Passed'
+                    : shownReading.expired
+                    ? 'Time is up'
+                    : judged
+                    ? 'Not passed'
+                    : 'Not interpreted yet'
+                }`
+              : 'Ask a question, or leave it blank, and tap START',
             // Closed once judged; a verdict that has just arrived opens it.
             defaultOpen: !judged,
             done: clueDrawn,
@@ -1546,8 +1582,8 @@ ${text}` : text,
             <Text style={styles.todaysQuestion}>{clue.question}</Text>
           ) : null}
           <Text style={styles.clueHint}>
-            Split the clue string into bites that seem meaningful, say what
-            each means, and combine them into one message in your journal.
+            Split the clue string into bites that seem meaningful, say what each
+            means, and combine them into one message in your journal.
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -1598,9 +1634,9 @@ ${text}` : text,
                 subnote={`${item.revealedCount} of ${item.length} emblems`}
                 accessibilityLabel={`${
                   item.status === 'failed' ? 'Failed' : 'Unfinished'
-                } ${tierOf(item).label} series, ${
-                  item.revealedCount
-                } of ${item.length} emblems. Open.`}
+                } ${tierOf(item).label} series, ${item.revealedCount} of ${
+                  item.length
+                } emblems. Open.`}
                 onPress={() =>
                   navigation.navigate(SCREENS.seriesDetail, {
                     seriesId: item.id,
@@ -1695,7 +1731,8 @@ ${text}` : text,
           <CustomHeader
             title={
               <>
-                My <Text style={styles.headerAccent}>Individuation</Text> journal
+                My <Text style={styles.headerAccent}>Individuation</Text>{' '}
+                journal
               </>
             }
             txtStyle={styles.headerTitle}
@@ -1832,16 +1869,12 @@ function formatDuration(totalSeconds: number) {
   return `${minutes}:${seconds}`;
 }
 
-// A reading is judged at most this many times (older backends don't say).
-const MAX_ATTEMPTS = 3;
 // The split options open this long after the draw.
 const PROMPT_DELAY_MS = 5 * 60 * 1000;
 
-/** A failed reading with attempts left: it may be reviewed and resubmitted. */
+/** A failed reading that can still be contested (reworked and judged again). */
 function canResubmit(reading: Reading) {
-  return (
-    reading.interpretation?.verdict === 'fail' && (reading.attemptsLeft ?? 0) > 0
-  );
+  return reading.interpretation?.verdict === 'fail' && !!reading.canContest;
 }
 
 /** When the split options open, on this device's clock. */
@@ -1849,7 +1882,9 @@ function promptOpensAtOf(reading: Reading) {
   const at = reading.promptAvailableAt
     ? Date.parse(reading.promptAvailableAt)
     : NaN;
-  return Number.isNaN(at) ? Date.parse(reading.generatedAt) + PROMPT_DELAY_MS : at;
+  return Number.isNaN(at)
+    ? Date.parse(reading.generatedAt) + PROMPT_DELAY_MS
+    : at;
 }
 
 // A reading must be passed within this long of its draw (older backends don't say).
@@ -1866,18 +1901,33 @@ function deadlineOf(reading: Reading) {
 }
 
 /** Under a fail: how many attempts are left. */
-function attemptsText(left: number, max: number) {
-  if (left <= 0) {
-    return `All ${max} attempts used: this reading is closed. Start a new reading.`;
+/** Where a failed reading stands: closed, and whether it can still be contested. */
+function contestText(reading: Reading) {
+  const c = reading.contest;
+  if (reading.canContest && c) {
+    const until = new Date(c.until).toLocaleDateString([], {
+      day: 'numeric',
+      month: 'long',
+    });
+    return `Failed: this reading is closed. You can contest it ${
+      c.attemptsLeft
+    } more ${
+      c.attemptsLeft === 1 ? 'time' : 'times'
+    } until ${until}: rework your interpretation and the judge reads it again. A pass makes it a passed reading.`;
   }
-  return `${left} ${left === 1 ? 'attempt' : 'attempts'} left: review and resubmit your interpretation, or start a new reading.`;
+  if (c && c.attempts >= c.maxAttempts) {
+    return `Failed: contested ${c.maxAttempts} times, the most allowed. Start a new reading.`;
+  }
+  return 'Failed: this reading is closed. Start a new reading.';
 }
 
 /** What a completed series earned, for the verdict card. */
 function completionText(series: NftSeries) {
   if (!series.nftEligible) {
     return hasEmblems(series)
-      ? `Your practice series is complete: you earned ${series.length === 1 ? 'its emblem' : 'its emblems'}. Practice emblems stay in your gallery but cannot become an NFT.`
+      ? `Your practice series is complete: you earned ${
+          series.length === 1 ? 'its emblem' : 'its emblems'
+        }. Practice emblems stay in your gallery but cannot become an NFT.`
       : `Your practice series is complete: all ${series.length} tiles lit.`;
   }
   const parts = [
@@ -2265,7 +2315,7 @@ const styles = StyleSheet.create({
   drawButton: { height: 48, marginTop: hp(10), borderRadius: 24 },
   // Under the notes, at the foot of the day's card.
   nextReading: { marginTop: hp(8) },
-  // Beside REVIEW AND RESUBMIT: moving on is the quieter choice.
+  // Beside CONTEST THIS READING: moving on is the quieter choice.
   secondaryDrawButton: {
     height: 48,
     marginTop: hp(10),
@@ -2275,7 +2325,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(217, 199, 126, 0.6)',
   },
-  secondaryDrawText: { color: COLORS.gold, fontSize: font(15), fontWeight: '700' },
+  secondaryDrawText: {
+    color: COLORS.gold,
+    fontSize: font(15),
+    fontWeight: '700',
+  },
   clueCloseButton: {
     alignSelf: 'stretch',
     marginTop: hp(26),
@@ -2382,7 +2436,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(226, 160, 154, 0.45)',
     backgroundColor: 'rgba(226, 160, 154, 0.08)',
   },
-  drawErrorText: { color: COLORS.danger, fontSize: font(14), lineHeight: font(20) },
+  drawErrorText: {
+    color: COLORS.danger,
+    fontSize: font(14),
+    lineHeight: font(20),
+  },
   drawErrorHint: { color: COLORS.muted, fontSize: font(13) },
   pennyHint: { alignSelf: 'flex-start', marginTop: hp(6), marginBottom: hp(8) },
   pennyHintText: { color: COLORS.faint, fontSize: font(12) },

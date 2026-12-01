@@ -259,7 +259,12 @@ export type UserSettings = {
     marketing: boolean;
   };
   // Push notifications by category (on unless turned off).
-  push?: { readings: boolean; messages: boolean; market: boolean; membership: boolean };
+  push?: {
+    readings: boolean;
+    messages: boolean;
+    market: boolean;
+    membership: boolean;
+  };
   reminderTime: string;
   language: string;
 };
@@ -529,6 +534,9 @@ export type ActiveStatus = {
   // When the current window closes; null before the first conversion.
   activeUntil: string | null;
   windowDays: number;
+  // Set while active as a Creative Investor (no package or conversion
+  // needed): until when.
+  creativeInvestorUntil?: string | null;
 };
 
 export type StoneAddress = {
@@ -602,7 +610,9 @@ export type Purchase = {
     | 'wallet_deposit'
     | 'collector_fee'
     | 'donation'
-    | 'penny_pack';
+    | 'penny_pack'
+    | 'art_edition'
+    | 'adoption';
   amountCents: number;
   currency: string;
   createdAt: string;
@@ -760,7 +770,11 @@ export type Rating = { eeriness: number; satisfaction: number };
 // The user's own rating and the AI judge's; null until each has rated. The
 // member now rates satisfaction alone, in stars, so their eeriness may be null.
 export type ReadingRatings = {
-  user: { eeriness: number | null; satisfaction: number; ratedAt: string } | null;
+  user: {
+    eeriness: number | null;
+    satisfaction: number;
+    ratedAt: string;
+  } | null;
   ai: Rating | null;
 };
 
@@ -782,8 +796,8 @@ export type Reading = {
   tileIndex?: number | null;
   // The splits the AI offered as a prompt (null if none was taken).
   prompt?: PromptOption[] | null;
-  // Judged attempts so far and how many are left: a fail may be resubmitted
-  // until maxAttempts (3). Missing from older backends.
+  // Judged attempts so far (contests included) and how many are left in the
+  // Journal: one judgement; a fail closes the reading. Missing from older backends.
   attempts?: number;
   attemptsLeft?: number;
   maxAttempts?: number;
@@ -793,10 +807,23 @@ export type Reading = {
   // expired is then true.
   deadlineAt?: string;
   expired?: boolean;
-  // The member's contest of a judgement after all three attempts failed, and
-  // whether they may still send one (once, within 90 days).
-  contest?: { text: string; at: string } | null;
+  // When it failed (kept if a contest then passed it), its contests (null if
+  // it never failed), whether it can be contested now, and whether a contest
+  // turned the fail into a pass.
+  failedAt?: string | null;
+  contest?: ReadingContest | null;
   canContest?: boolean;
+  passedOnContest?: boolean;
+};
+
+// A failed reading may be contested: reworked and judged again by the AI, up
+// to maxAttempts (3) times until `until` (90 days after it failed).
+export type ReadingContest = {
+  attempts: number;
+  attemptsLeft: number;
+  maxAttempts: number;
+  until: string;
+  lastAt: string | null;
 };
 
 // One way to split a clue, offered as a prompt: its parts in order, each with
@@ -880,6 +907,10 @@ export type NftSeries = {
   suggestedResalePrice?: Price | null;
   // Bought on the marketplace rather than made by its owner.
   acquired?: boolean;
+  // Not converted yet: protected from adoption until then (null when it can't be adopted).
+  protectedUntil?: string | null;
+  // Adopted by its owner from its maker, for its conversion fee.
+  adoptedAt?: string | null;
   // Its open marketplace listing, if any.
   listing?: {
     id: string;
@@ -1010,7 +1041,13 @@ export type PennyReason =
   | 'bid_refund'
   | 'nft_sale'
   | 'refund'
-  | 'migration';
+  | 'migration'
+  | 'offer_hold'
+  | 'offer_refund'
+  | 'art_edition'
+  | 'art_sale'
+  | 'adoption'
+  | 'royalty';
 
 export type PennyTransaction = {
   id: string;
@@ -1035,19 +1072,22 @@ export function fetchPennyHistory(before?: string) {
 
 /** Claims today's bonus pennies. Resolves to the updated wallet. */
 export async function claimDailyBonus() {
-  const result = await authenticatedRequest<{ claimed: number; wallet: Wallet }>(
-    '/pennies/daily-bonus',
-    { method: 'POST' },
-  );
+  const result = await authenticatedRequest<{
+    claimed: number;
+    wallet: Wallet;
+  }>('/pennies/daily-bonus', { method: 'POST' });
   return result.wallet;
 }
 
 /** Buys a penny pack with real money (demo). Resolves to the updated wallet. */
 export async function buyPennyPack(packId: string) {
-  const result = await authenticatedRequest<{ wallet: Wallet }>('/pennies/packs', {
-    method: 'POST',
-    body: JSON.stringify({ packId }),
-  });
+  const result = await authenticatedRequest<{ wallet: Wallet }>(
+    '/pennies/packs',
+    {
+      method: 'POST',
+      body: JSON.stringify({ packId }),
+    },
+  );
   return result.wallet;
 }
 
@@ -1176,6 +1216,8 @@ export function fetchWall(before?: string) {
 export type WallReading = {
   id: string;
   clue: string;
+  // What the reader asked (shown only when the readings are revealed).
+  question?: string;
   interpretation: string | null;
   parts: { part: string; meaning: string }[];
   // What the AI judge said about the interpretation.
@@ -1184,8 +1226,20 @@ export type WallReading = {
   generatedAt: string;
 };
 
+// How a series' readings were judged, which everyone may know: all passed, some on contest.
+export type SeriesJudgement = { passed: number; passedOnContest: number };
+
+/**
+ * One tile opened. readings is empty and readingsHidden true unless the viewer may read them: its owner
+ * and maker, anyone while it is for sale, and a Collector its owner revealed them to.
+ */
 export function fetchWallTile(id: string) {
-  return authenticatedRequest<{ tile: WallTile; readings: WallReading[] }>(
+  return authenticatedRequest<{
+    tile: WallTile;
+    readings: WallReading[];
+    readingsHidden?: boolean;
+    judgement?: SeriesJudgement;
+  }>(
     `/artwork/wall/${encodeURIComponent(id)}`,
   );
 }
@@ -1261,10 +1315,10 @@ export function generateClueString(question: string) {
 }
 
 /**
- * Sends the user's interpretation of their latest clue to the AI judge. A fail
- * may be resubmitted, three judgements in all; the last failed attempt fails a
- * member's series. Fails with NO_ATTEMPTS_LEFT, ALREADY_JUDGED or
- * READING_CLOSED, or AI_UNAVAILABLE (nothing saved, no attempt used).
+ * Sends the user's interpretation of their latest clue to the AI judge, once:
+ * a fail closes the reading (and fails a member's series); it can then be
+ * contested. Fails with NO_ATTEMPTS_LEFT, ALREADY_JUDGED or READING_CLOSED, or
+ * AI_UNAVAILABLE (nothing saved).
  */
 export function interpretReading(
   id: string,
@@ -1307,14 +1361,23 @@ export function rateReading(id: string, stars: number) {
 }
 
 /**
- * Contests the judgement on a reading that failed all three attempts: the
- * member's case is emailed to Papolona with the reading. Once per reading.
+ * Contests a failed reading: a reworked interpretation, judged again by the AI
+ * (3 times at most, within 90 days of failing). A pass makes it a passed
+ * reading: it counts toward the apprenticeship and, in a series, earns its
+ * emblem. Fails with CANNOT_CONTEST or AI_UNAVAILABLE (nothing used).
  */
-export function contestReading(id: string, text: string) {
-  return authenticatedRequest<Reading>(
-    `/clue-string/${encodeURIComponent(id)}/contest`,
-    { method: 'POST', body: JSON.stringify({ text }) },
-  );
+export function contestReading(
+  id: string,
+  input: { text: string; source: JournalEntrySource },
+) {
+  return authenticatedRequest<{
+    reading: Reading;
+    probation: ProbationProgress;
+    series?: NftSeries | null;
+  }>(`/clue-string/${encodeURIComponent(id)}/contest`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }
 
 export type StatsUnit = 'day' | 'month' | 'year';
@@ -1581,16 +1644,24 @@ export async function refreshSession(): Promise<AuthTokens> {
   }
 }
 
-/** Rotate a stored refresh token before routing an existing user into the app. */
+/**
+ * Rotate a stored refresh token before routing an existing user into the app.
+ * Only a session the server rejects (401) signs the user out: when the server
+ * can't be reached (no signal, or it is restarting) the saved session is kept,
+ * and requests refresh it once the server answers again.
+ */
 export async function restoreSession(): Promise<boolean> {
+  const stored = await SecureStore.getItemAsync(STORAGE_KEY);
+  if (!stored) return false;
   try {
-    const stored = await SecureStore.getItemAsync(STORAGE_KEY);
-    if (!stored) return false;
     await refreshSession();
     return true;
-  } catch {
-    await clearTokens();
-    return false;
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 401) {
+      await clearTokens();
+      return false;
+    }
+    return true;
   }
 }
 
@@ -1615,7 +1686,12 @@ export type DmThread = {
   canSend: boolean;
 };
 
-export type DmMessage = { id: string; text: string; createdAt: string; mine: boolean };
+export type DmMessage = {
+  id: string;
+  text: string;
+  createdAt: string;
+  mine: boolean;
+};
 
 export type DmInbox = {
   conversations: DmThread[];
@@ -1732,6 +1808,8 @@ export type MemberProfile = {
   myOffers?: Record<string, { id: string; amount: number }>;
   // A Creator's own art for sale as editions: public, anyone can buy.
   art?: Artwork[];
+  // Series open to adoption (protection over, not converted): their emblems are public.
+  adoptable?: NftSeries[];
 };
 
 // ── Offers on a member's NFTs ────────────────────────────────────────────────
@@ -1756,7 +1834,11 @@ export function fetchOffers() {
 }
 
 /** An offer on another member's NFT, holding the pennies. Resolves to it. */
-export async function makeOffer(seriesId: string, amount: number, message: string) {
+export async function makeOffer(
+  seriesId: string,
+  amount: number,
+  message: string,
+) {
   const result = await authenticatedRequest<{ offer: Offer }>('/offers', {
     method: 'POST',
     body: JSON.stringify({ seriesId, amount, message }),
@@ -1765,10 +1847,121 @@ export async function makeOffer(seriesId: string, amount: number, message: strin
 }
 
 /** Accept (the owner sells), decline (the owner) or withdraw (the buyer). Resolves to the user's offers. */
-export function answerOffer(id: string, action: 'accept' | 'decline' | 'withdraw') {
-  return authenticatedRequest<Offers>(`/offers/${encodeURIComponent(id)}/${action}`, {
-    method: 'POST',
-  });
+export function answerOffer(
+  id: string,
+  action: 'accept' | 'decline' | 'withdraw',
+) {
+  return authenticatedRequest<Offers>(
+    `/offers/${encodeURIComponent(id)}/${action}`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+// ── Adoption: unconverted series, once their protection ends ────────────────
+// A completed emblem series its maker doesn't convert is protected for 30 days. Then Collectors see its
+// emblems (not its readings), ask to see the readings (the owner has 24 hours to answer; silence is no),
+// and may then adopt it for its conversion fee. The maker earns a royalty when it sells later.
+
+export type AdoptionRules = {
+  protectionDays: number;
+  noticeHours: number;
+  royaltyPercent: number;
+};
+
+export type AdoptionItem = {
+  series: NftSeries;
+  maker: { id: string; name: string } | null;
+  openSince: string | null;
+};
+
+export type AdoptionList = AdoptionRules & {
+  items: AdoptionItem[];
+  nextBefore: string | null;
+  canAdopt: boolean;
+};
+
+export type AdoptionRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'denied'
+  | 'expired'
+  | 'adopted'
+  | 'cancelled';
+
+export type AdoptionDetail = AdoptionRules & {
+  series: NftSeries;
+  maker: { id: string; name: string } | null;
+  owner: { id: string; name: string };
+  mine: boolean;
+  adopted: boolean;
+  open: boolean;
+  protectedUntil: string | null;
+  conversionPrice: Price | null;
+  request: {
+    id: string;
+    status: AdoptionRequestStatus;
+    revealed: boolean;
+    expiresAt: string;
+    answeredAt: string | null;
+    createdAt: string;
+  } | null;
+  canRequest: boolean;
+  canAdopt: boolean;
+  isCollector: boolean;
+  // Only when the viewer may read them.
+  readings: WallReading[] | null;
+  judgement: SeriesJudgement;
+};
+
+export type AdoptionRequest = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  series: NftSeries;
+  collector: DmUser;
+};
+
+export function fetchAdoptionList() {
+  return authenticatedRequest<AdoptionList>('/adoption');
+}
+
+export function fetchAdoption(seriesId: string) {
+  return authenticatedRequest<AdoptionDetail>(
+    `/adoption/${encodeURIComponent(seriesId)}`,
+  );
+}
+
+/** A Collector's notice: asks the owner to reveal the readings. Resolves to the series as it now stands. */
+export function requestAdoptionReveal(seriesId: string) {
+  return authenticatedRequest<AdoptionDetail>(
+    `/adoption/${encodeURIComponent(seriesId)}/request`,
+    { method: 'POST' },
+  );
+}
+
+/** Pays the conversion fee: the series becomes the Collector's NFT. */
+export function adoptSeries(seriesId: string) {
+  return authenticatedRequest<{ series: NftSeries; payment: Purchase }>(
+    `/adoption/${encodeURIComponent(seriesId)}/adopt`,
+    { method: 'POST' },
+  );
+}
+
+/** Collectors asking to see the user's readings, waiting for an answer. */
+export async function fetchAdoptionRequests() {
+  const result = await authenticatedRequest<
+    AdoptionRules & { requests: AdoptionRequest[] }
+  >('/adoption/requests');
+  return result;
+}
+
+export function answerAdoptionRequest(id: string, approve: boolean) {
+  return authenticatedRequest<{ status: string }>(
+    `/adoption/requests/${encodeURIComponent(id)}/${approve ? 'approve' : 'deny'}`,
+    { method: 'POST' },
+  );
 }
 
 // ── Creator galleries: art sold as editions ──────────────────────────────────
@@ -1803,24 +1996,36 @@ export type ArtEdition = {
 };
 
 export function fetchMyArt() {
-  return authenticatedRequest<{ artworks: Artwork[]; editions: ArtEdition[] }>('/art/mine');
+  return authenticatedRequest<{ artworks: Artwork[]; editions: ArtEdition[] }>(
+    '/art/mine',
+  );
 }
 
 export async function fetchArtwork(id: string) {
-  const result = await authenticatedRequest<{ artwork: Artwork }>(`/art/${encodeURIComponent(id)}`);
+  const result = await authenticatedRequest<{ artwork: Artwork }>(
+    `/art/${encodeURIComponent(id)}`,
+  );
   return result.artwork;
 }
 
-export type ArtImage = { publicId: string; url: string; width: number; height: number };
+export type ArtImage = {
+  publicId: string;
+  url: string;
+  width: number;
+  height: number;
+};
 
 /** Uploads an artwork's image (full Creators). Resolves to it. */
 export async function uploadArtImage(uri: string) {
   const formData = new FormData();
   formData.append('image', new File(uri) as unknown as Blob);
-  const result = await authenticatedRequest<{ image: ArtImage }>('/art/images', {
-    method: 'POST',
-    body: formData,
-  });
+  const result = await authenticatedRequest<{ image: ArtImage }>(
+    '/art/images',
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
   return result.image;
 }
 
@@ -1836,7 +2041,11 @@ export async function createArtwork(fields: {
     method: 'POST',
     body: JSON.stringify({
       ...fields,
-      image: { publicId: fields.image.publicId, width: fields.image.width, height: fields.image.height },
+      image: {
+        publicId: fields.image.publicId,
+        width: fields.image.width,
+        height: fields.image.height,
+      },
     }),
   });
   return result.artwork;
@@ -1844,17 +2053,20 @@ export async function createArtwork(fields: {
 
 /** Buys the next edition. Resolves to the artwork and the edition's number. */
 export function buyArtEdition(id: string) {
-  return authenticatedRequest<{ artwork: Artwork; edition: { id: string; number: number } }>(
-    `/art/${encodeURIComponent(id)}/buy`,
-    { method: 'POST' },
-  );
+  return authenticatedRequest<{
+    artwork: Artwork;
+    edition: { id: string; number: number };
+  }>(`/art/${encodeURIComponent(id)}/buy`, { method: 'POST' });
 }
 
 /** The Creator withdraws an artwork: no more editions sell. */
 export async function withdrawArtwork(id: string) {
-  const result = await authenticatedRequest<{ artwork: Artwork }>(`/art/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
+  const result = await authenticatedRequest<{ artwork: Artwork }>(
+    `/art/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  );
   return result.artwork;
 }
 

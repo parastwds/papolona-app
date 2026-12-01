@@ -101,7 +101,11 @@ const StartSeries = ({ navigation }: Props) => {
               </Text>
               {option.nftEligible ? (
                 <>
-                  <RarityMark rarity={option.rarity} length={option.length} size={13} />
+                  <RarityMark
+                    rarity={option.rarity}
+                    length={option.length}
+                    size={13}
+                  />
                   <Text style={[styles.rarityText, { color: rarity.color }]}>
                     {rarity.label}
                   </Text>
@@ -110,8 +114,8 @@ const StartSeries = ({ navigation }: Props) => {
             </View>
             <Text style={styles.optionMeta}>
               {option.label} · {gridFor(option.length).rows} ×{' '}
-              {gridFor(option.length).cols} grid · at least{' '}
-              {option.minDays} {option.minDays === 1 ? 'day' : 'days'}
+              {gridFor(option.length).cols} grid · at least {option.minDays}{' '}
+              {option.minDays === 1 ? 'day' : 'days'}
             </Text>
             <Text style={styles.reward}>{rewardText(option)}</Text>
           </View>
@@ -138,14 +142,14 @@ const StartSeries = ({ navigation }: Props) => {
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.intro}>
-            Each reading the judge passes lights one tile. A fail lights
-            nothing: review and resubmit it, or move on to your next clue. A
-            reading that fails all three attempts fails the whole series, and
-            each reading must be completed within 12 hours of drawing its clue,
-            or the series is lost. Singles and twins
-            are practice. Three, six, twelve and twenty-four reading series earn
-            a butterfly emblem, rarer the longer the series, that you can keep
-            in your gallery or convert into an NFT.
+            Each reading the judge passes lights one tile. A reading that fails
+            fails the whole series, and each reading must be completed within 12
+            hours of drawing its clue, or the series is lost. A failed reading
+            can be contested up to three times within 90 days: if the judge then
+            passes it, it lights its tile and the series comes back. Singles and
+            twins are practice. Three, six, twelve and twenty-four reading
+            series earn a butterfly emblem, rarer the longer the series, that
+            you can keep in your gallery or convert into an NFT.
           </Text>
           {renderOptions()}
         </ScrollView>

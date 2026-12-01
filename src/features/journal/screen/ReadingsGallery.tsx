@@ -35,7 +35,8 @@ import { localDay } from '../journalDays';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ReadingsGallery'>;
 
-const MIN_CONTEST_LENGTH = 20;
+// As for a first interpretation.
+const MIN_CONTEST_LENGTH = 15;
 
 /** "Wed 25 Nov 2026 · 2:42 PM" */
 const readingDate = (iso: string) => {
@@ -49,17 +50,30 @@ const readingDate = (iso: string) => {
 };
 
 /** One row of the fact table: a label, then its value. */
-const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
+const Fact = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) => (
   <View style={styles.factRow}>
     <Text style={styles.factLabel}>{label}</Text>
     <View style={styles.factValueWrap}>{children}</View>
   </View>
 );
 
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString([], {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
 /**
- * A reading that failed all three attempts may have its judgement contested,
- * once, within 90 days: the member says why they believe it is coherent and it
- * is emailed to Papolona with the reading. Once sent, it shows what they wrote.
+ * A failed reading may be contested: the member reworks the interpretation and
+ * the judge reads it again, up to three times within 90 days of failing. A pass
+ * makes it a passed reading (it counts, and earns its emblem in a series).
  */
 const ContestSection = ({
   reading,
@@ -72,25 +86,35 @@ const ContestSection = ({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const contest = reading.contest;
+  if (!contest) return null;
 
-  if (reading.contest) {
+  if (reading.passedOnContest) {
     return (
       <>
         <Text accessibilityRole="header" style={styles.subheading}>
-          Judgement contested
+          Passed on contest
         </Text>
         <Text style={styles.body}>
-          Sent to Papolona on{' '}
-          {new Date(reading.contest.at).toLocaleDateString([], {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })}
-          . Papolona will reply by email.
+          It failed on {shortDate(reading.failedAt!)}, and passed when contested
+          {contest.lastAt ? ` on ${shortDate(contest.lastAt)}` : ''}. It counts
+          as a passed reading.
         </Text>
-        <View style={styles.quote}>
-          <Text style={styles.quoteText}>{reading.contest.text}</Text>
-        </View>
+      </>
+    );
+  }
+
+  if (!reading.canContest) {
+    return (
+      <>
+        <Text accessibilityRole="header" style={styles.subheading}>
+          Closed
+        </Text>
+        <Text style={styles.body}>
+          {contest.attempts >= contest.maxAttempts
+            ? `Contested ${contest.maxAttempts} times, the most allowed.`
+            : `It could be contested until ${shortDate(contest.until)}.`}
+        </Text>
       </>
     );
   }
@@ -101,10 +125,18 @@ const ContestSection = ({
     setBusy(true);
     setError('');
     try {
-      onContested(await contestReading(reading.id, text.trim()));
+      const result = await contestReading(reading.id, {
+        text: text.trim(),
+        source: 'text',
+      });
+      setWriting(false);
+      onContested(result.reading);
     } catch (err) {
       setError(
-        getErrorMessage(err, 'Could not send your contest. Please try again.'),
+        getErrorMessage(
+          err,
+          'The judge could not be reached. Please try again.',
+        ),
       );
     } finally {
       setBusy(false);
@@ -114,12 +146,13 @@ const ContestSection = ({
   return (
     <>
       <Text accessibilityRole="header" style={styles.subheading}>
-        Contest this judgement
+        Contest this reading
       </Text>
       <Text style={styles.body}>
-        If you believe this reading is coherent, tell Papolona why. Your reading
-        and your case are sent to Papolona, who replies by email. You can contest
-        a reading once.
+        Rework your interpretation and the judge reads it again. You can contest
+        it {contest.attemptsLeft} more{' '}
+        {contest.attemptsLeft === 1 ? 'time' : 'times'}, until{' '}
+        {shortDate(contest.until)}. A pass makes it a passed reading.
       </Text>
       {writing ? (
         <>
@@ -128,11 +161,11 @@ const ContestSection = ({
             onChangeText={setText}
             multiline
             autoFocus
-            maxLength={3000}
+            maxLength={5000}
             textAlignVertical="top"
-            placeholder="Why I believe my reading is coherent…"
+            placeholder="Split the clue into bites and say what each means…"
             placeholderTextColor="rgba(205, 214, 198, 0.42)"
-            accessibilityLabel="Why you believe your reading is coherent"
+            accessibilityLabel="Your reworked interpretation"
             style={styles.contestInput}
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -143,7 +176,10 @@ const ContestSection = ({
                 setWriting(false);
                 setError('');
               }}
-              style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.secondary,
+                pressed && styles.pressed,
+              ]}
             >
               <Text style={styles.secondaryText}>Cancel</Text>
             </Pressable>
@@ -161,7 +197,7 @@ const ContestSection = ({
               {busy ? (
                 <ActivityIndicator color="#172016" />
               ) : (
-                <Text style={styles.primaryText}>Send</Text>
+                <Text style={styles.primaryText}>Judge again</Text>
               )}
             </Pressable>
           </View>
@@ -169,14 +205,19 @@ const ContestSection = ({
       ) : (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setWriting(true)}
+          onPress={() => {
+            setText(reading.interpretation?.text ?? '');
+            setWriting(true);
+          }}
           style={({ pressed }) => [
             styles.secondary,
             styles.wide,
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.secondaryText}>Contest judgement</Text>
+          <Text style={styles.secondaryText}>
+            Contest · {contest.attemptsLeft} left
+          </Text>
         </Pressable>
       )}
     </>
@@ -187,7 +228,7 @@ const ContestSection = ({
  * One reading, opened from the readings or the calendar, laid out like the
  * Journal and the listing screens: the clue as tiles with its verdict and
  * question, a table of facts, the interpretation with its bites in a grid, and
- * (after three failed attempts) a way to contest the judgement.
+ * (once failed) a way to contest it.
  */
 const ReadingDetail = ({
   reading,
@@ -204,7 +245,6 @@ const ReadingDetail = ({
   const valid = judged?.verdict === 'pass';
   const parts = judged?.parts ?? [];
   const attempts = reading.attempts ?? (judged ? 1 : 0);
-  const maxAttempts = reading.maxAttempts ?? 3;
   const ratings = reading.ratings;
 
   return (
@@ -246,13 +286,20 @@ const ReadingDetail = ({
       </View>
 
       <Text style={styles.question}>
-        {reading.question || 'Left blank: an invitation for Papolona’s comment.'}
+        {reading.question ||
+          'Left blank: an invitation for Papolona’s comment.'}
       </Text>
 
       <View style={styles.facts}>
-        <Fact label="Attempts">
+        <Fact label="Judged">
           <Text style={styles.factValue}>
-            {judged ? `${attempts} of ${maxAttempts}` : 'None'}
+            {judged
+              ? `${attempts} ${attempts === 1 ? 'time' : 'times'}${
+                  reading.contest?.attempts
+                    ? ` (${reading.contest.attempts} on contest)`
+                    : ''
+                }`
+              : 'Never'}
           </Text>
         </Fact>
         <View style={styles.divider} />
@@ -436,7 +483,16 @@ const ReadingsGallery = ({ navigation, route }: Props) => {
             onClose={() => setOpen(null)}
             onContested={reading => {
               setOpen(reading);
+              // A pass counts toward the apprenticeship and may bring a
+              // failed series back.
               queryClient.invalidateQueries({ queryKey: queryKeys.readings });
+              queryClient.invalidateQueries({ queryKey: queryKeys.probation });
+              queryClient.invalidateQueries({ queryKey: queryKeys.clueStatus });
+              queryClient.invalidateQueries({ queryKey: queryKeys.seriesList });
+              queryClient.invalidateQueries({
+                queryKey: queryKeys.seriesActive,
+              });
+              queryClient.invalidateQueries({ queryKey: queryKeys.statsAll });
             }}
           />
         )}
@@ -537,10 +593,23 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.hairline,
   },
-  factRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.hairline },
+  factRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLORS.hairline,
+  },
   factLabel: { width: wp(108), color: COLORS.muted, fontSize: font(14) },
-  factValueWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  factValueWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   factValue: { flexShrink: 1, color: COLORS.cream, fontSize: font(15) },
   mutedValue: { color: COLORS.muted },
   factHint: { marginTop: 2, color: COLORS.muted, fontSize: font(12) },
@@ -551,10 +620,19 @@ const styles = StyleSheet.create({
     fontFamily: 'serif',
     fontSize: font(20),
   },
-  interpretation: { color: COLORS.cream, fontSize: font(15), lineHeight: font(22) },
+  interpretation: {
+    color: COLORS.cream,
+    fontSize: font(15),
+    lineHeight: font(22),
+  },
   body: { color: COLORS.muted, fontSize: font(14), lineHeight: font(21) },
   // The bites, two to a row.
-  bites: { flexDirection: 'row', flexWrap: 'wrap', gap: wp(8), marginTop: hp(14) },
+  bites: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: wp(8),
+    marginTop: hp(14),
+  },
   bite: {
     width: '48.5%',
     paddingVertical: hp(10),
@@ -570,7 +648,12 @@ const styles = StyleSheet.create({
     fontSize: font(18),
     letterSpacing: 2,
   },
-  biteMeaning: { marginTop: 4, color: COLORS.cream, fontSize: font(14), lineHeight: font(19) },
+  biteMeaning: {
+    marginTop: 4,
+    color: COLORS.cream,
+    fontSize: font(14),
+    lineHeight: font(19),
+  },
   feedback: {
     marginTop: hp(14),
     color: COLORS.muted,

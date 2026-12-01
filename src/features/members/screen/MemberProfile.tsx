@@ -299,6 +299,35 @@ const MemberProfile = ({ navigation, route }: Props) => {
           </>
         ) : null}
 
+        {/* Series whose protection has ended unconverted: their emblems are public. */}
+        {p.adoptable?.length ? (
+          <>
+            <Text accessibilityRole="header" style={styles.subheading}>
+              Open to adoption
+            </Text>
+            <Text style={[styles.muted, styles.adoptNote]}>
+              {p.access === 'self'
+                ? 'Not converted within 30 days: Collectors can see these emblems and adopt them. Convert one to keep it yours.'
+                : 'Not converted by their maker. Collectors can ask to see the readings, then adopt one for its conversion fee.'}
+            </Text>
+            <View style={styles.grid}>
+              {p.adoptable.map(s => (
+                <EmblemTile
+                  key={s.id}
+                  artworkKey={s.artworkKey}
+                  rarity={s.rarity}
+                  length={s.length}
+                  width={tileWidth}
+                  plain
+                  note={s.conversionPrice ? `${s.conversionPrice.amountCents.toLocaleString('en')} pennies` : undefined}
+                  accessibilityLabel={`${tierOf(s).label} series open to adoption. Open.`}
+                  onPress={() => navigation.navigate(SCREENS.adoption, { seriesId: s.id })}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+
         {open ? renderOpen(p) : renderLocked(p)}
       </ScrollView>
     );
@@ -447,6 +476,7 @@ const styles = StyleSheet.create({
   lockedTitle: { marginTop: hp(12), color: CREAM, fontFamily: 'serif', fontSize: font(19) },
   lockedText: { marginTop: hp(6), color: MUTED, fontSize: font(14), lineHeight: font(21), textAlign: 'center' },
   lockButton: { marginTop: hp(16), alignSelf: 'center', minWidth: wp(180) },
+  adoptNote: { marginBottom: hp(10) },
   subheading: { marginTop: hp(26), marginBottom: hp(10), color: CREAM, fontFamily: 'serif', fontSize: font(20) },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: EMBLEM_GAP, rowGap: hp(18) },
   muted: { color: MUTED, fontSize: font(14), lineHeight: font(21) },

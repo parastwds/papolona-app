@@ -16,6 +16,9 @@ import {
   fetchDmInbox,
   fetchMemberProfile,
   fetchProfileAccessRequests,
+  fetchAdoptionList,
+  fetchAdoption,
+  fetchAdoptionRequests,
   searchMembers,
 } from './session';
 import { queryKeys } from './queryKeys';
@@ -235,7 +238,8 @@ export function useWallTile(id: string) {
   return useQuery({
     queryKey: queryKeys.artworkTile(id),
     queryFn: () => fetchWallTile(id),
-    staleTime: 30 * MINUTE,
+    // Who may read its readings changes (a reveal, a sale): checked on every visit.
+    staleTime: 0,
   });
 }
 
@@ -509,6 +513,38 @@ export function useMyArt(enabled = true) {
 export function useArtwork(id: string) {
   useRefetchOnScreenFocus(queryKeys.artwork(id));
   return useQuery({ queryKey: queryKeys.artwork(id), queryFn: () => fetchArtwork(id), staleTime: 0 });
+}
+
+// Series open to adoption, for the marketplace.
+export function useAdoptionList(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adoptionList,
+    queryFn: fetchAdoptionList,
+    staleTime: 0,
+    enabled,
+  });
+}
+
+// One series as adoption sees it: kept fresh while open, since the owner may answer any time.
+export function useAdoption(seriesId: string) {
+  useRefetchOnScreenFocus(queryKeys.adoption(seriesId));
+  return useQuery({
+    queryKey: queryKeys.adoption(seriesId),
+    queryFn: () => fetchAdoption(seriesId),
+    staleTime: 0,
+    refetchInterval: 30 * SECOND,
+  });
+}
+
+// Collectors asking to see the user's readings, for their notifications.
+export function useAdoptionRequests() {
+  useRefetchOnScreenFocus(queryKeys.adoptionRequests);
+  return useQuery({
+    queryKey: queryKeys.adoptionRequests,
+    queryFn: fetchAdoptionRequests,
+    staleTime: 0,
+    refetchInterval: 60 * SECOND,
+  });
 }
 
 export function useProfileAccessRequests() {

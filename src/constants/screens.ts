@@ -56,6 +56,8 @@ export const SCREENS = {
   // The marketplace: NFTs members have put up for sale, and one listing.
   marketplace: 'Marketplace',
   listing: 'Listing',
+  // A series open to adoption (or protected, for its owner).
+  adoption: 'Adoption',
   // One of the two packages, opened from the marketplace or Membership.
   packageDetail: 'PackageDetail',
   // The Château de Puycharnaud retreat, by application.

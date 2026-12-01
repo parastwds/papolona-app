@@ -50,6 +50,7 @@ import MemberProfile from '@/features/members/screen/MemberProfile';
 import CommunityMap from '@/features/community/screen/CommunityMap';
 import Marketplace from '@/features/market/screen/Marketplace';
 import ListingDetail from '@/features/market/screen/ListingDetail';
+import Adoption from '@/features/market/screen/Adoption';
 import PackageDetail from '@/features/market/screen/PackageDetail';
 import RetreatDetail from '@/features/market/screen/RetreatDetail';
 
@@ -148,6 +149,7 @@ const AppNavigator: React.FC<AppNavigatorProps> = ({
       <Stack.Screen name={SCREENS.communityMap} component={CommunityMap} />
       <Stack.Screen name={SCREENS.marketplace} component={Marketplace} />
       <Stack.Screen name={SCREENS.listing} component={ListingDetail} />
+      <Stack.Screen name={SCREENS.adoption} component={Adoption} />
       <Stack.Screen name={SCREENS.packageDetail} component={PackageDetail} />
       <Stack.Screen name={SCREENS.retreatDetail} component={RetreatDetail} />
 

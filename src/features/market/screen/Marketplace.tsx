@@ -15,8 +15,8 @@ import TabBackground from '@/components/TabBackground';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
-import { useMarket, useMembership } from '@/services/queries';
-import { formatPrice, type Listing } from '@/services/session';
+import { useAdoptionList, useMarket, useMembership } from '@/services/queries';
+import { formatPrice, type AdoptionItem, type Listing } from '@/services/session';
 import ScreenHeader, { GOLD } from '@/features/artwork/component/ScreenHeader';
 import { tierOf } from '@/features/series/artworks';
 import EmblemTile, {
@@ -77,6 +77,32 @@ const Marketplace = ({ navigation }: Props) => {
   const listings = useMemo(
     () => market.data?.pages.flatMap(p => p.listings) ?? [],
     [market.data],
+  );
+
+  // Series open to adoption: shown to the Collectors who can adopt them.
+  const adoption = useAdoptionList();
+  const adoptable = adoption.data?.canAdopt ? adoption.data.items : [];
+  // Three to a row, like the NFTs above.
+  const adoptRows = Array.from(
+    { length: Math.ceil(adoptable.length / EMBLEM_COLUMNS) },
+    (_, i) => adoptable.slice(i * EMBLEM_COLUMNS, (i + 1) * EMBLEM_COLUMNS),
+  );
+
+  const renderAdoptable = (item: AdoptionItem) => (
+    <EmblemTile
+      key={item.series.id}
+      artworkKey={item.series.artworkKey}
+      rarity={item.series.rarity}
+      length={item.series.length}
+      width={size}
+      owner={item.maker?.name}
+      note={item.series.conversionPrice ? formatPrice(item.series.conversionPrice) : undefined}
+      subnote="Open to adoption"
+      accessibilityLabel={`${tierOf(item.series).label} series by ${
+        item.maker?.name ?? 'a member'
+      }, open to adoption for its conversion fee. Open.`}
+      onPress={() => navigation.navigate(SCREENS.adoption, { seriesId: item.series.id })}
+    />
   );
 
   const renderItem = useCallback(
@@ -165,6 +191,35 @@ const Marketplace = ({ navigation }: Props) => {
           <View>
             {market.isFetchingNextPage ? (
               <ActivityIndicator color={GOLD} style={styles.loading} />
+            ) : null}
+            {adoption.data?.canAdopt ? (
+              <View>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.sectionTitle, styles.packagesTitle]}
+                >
+                  Open to adoption
+                </Text>
+                <Text style={styles.text}>
+                  Series their makers have not converted. Each is protected for{' '}
+                  {adoption.data.protectionDays} days after it is completed; then
+                  you can ask its owner to see its readings. They have{' '}
+                  {adoption.data.noticeHours} hours to answer, and either way you
+                  can then adopt it for its conversion fee. Its maker earns{' '}
+                  {adoption.data.royaltyPercent}% each time it sells later.
+                </Text>
+                {adoptable.length === 0 ? (
+                  <Text style={[styles.text, styles.empty]}>
+                    No series are open to adoption right now.
+                  </Text>
+                ) : (
+                  adoptRows.map((row, i) => (
+                    <View key={i} style={[styles.row, styles.adoptRow]}>
+                      {row.map(renderAdoptable)}
+                    </View>
+                  ))
+                )}
+              </View>
             ) : null}
             <Text
               accessibilityRole="header"
@@ -266,6 +321,7 @@ const styles = StyleSheet.create({
     gap: hp(18),
   },
   row: { gap: EMBLEM_GAP },
+  adoptRow: { flexDirection: 'row', marginTop: hp(14) },
   loading: { marginVertical: hp(12) },
   text: { color: MUTED, fontSize: font(14), lineHeight: font(21) },
   collectorNote: { marginTop: hp(6), color: '#A1BE94' },

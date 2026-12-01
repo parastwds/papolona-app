@@ -48,6 +48,12 @@ const REASON: Record<PennyReason, string> = {
   nft_sale: 'NFT sold: your share',
   refund: 'Returned',
   migration: 'Balance moved to pennies',
+  offer_hold: 'Offer made (held)',
+  offer_refund: 'Offer returned',
+  art_edition: 'Art edition bought',
+  art_sale: 'Art edition sold: your share',
+  adoption: 'Series adopted',
+  royalty: 'Founder’s royalty',
 };
 
 const when = (iso: string) =>

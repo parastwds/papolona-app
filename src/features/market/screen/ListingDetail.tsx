@@ -357,6 +357,16 @@ const ListingDetail = ({ navigation, route }: Props) => {
             textStyle={styles.secondaryText}
           />
         ) : null}
+        {/* For sale, its readings are open to everyone: questions and interpretations included. */}
+        {open ? (
+          <AppButton
+            title="Read its readings"
+            onPress={() => navigation.navigate(SCREENS.wallTile, { id: series.id })}
+            variant="outline"
+            style={styles.secondaryButton}
+            textStyle={styles.secondaryText}
+          />
+        ) : null}
         {message && !confirming ? (
           <Text style={[styles.error, styles.status]}>{message}</Text>
         ) : null}

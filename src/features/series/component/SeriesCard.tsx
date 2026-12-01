@@ -146,7 +146,11 @@ const SeriesCard = ({
           <View style={styles.rarity}>
             {series.nftEligible ? (
               <>
-                <RarityMark rarity={series.rarity} length={series.length} size={13} />
+                <RarityMark
+                  rarity={series.rarity}
+                  length={series.length}
+                  size={13}
+                />
                 <Text style={[styles.rarityText, { color: rarity.color }]}>
                   {rarity.label}
                 </Text>
@@ -201,15 +205,6 @@ function nextStep(series: NftSeries, status: ClueStatusData, now: number) {
     // Drawn in this series but not interpreted yet.
     if (!last.interpretation) {
       return `Interpret today’s clue in the Journal within ${left} to reveal a tile, or the series is lost.`;
-    }
-    // It failed and can still be resubmitted.
-    if (
-      last.interpretation.verdict === 'fail' &&
-      (last.attemptsLeft ?? 0) > 0
-    ) {
-      return `Review and resubmit your interpretation in the Journal (${last.attemptsLeft} ${
-        last.attemptsLeft === 1 ? 'attempt' : 'attempts'
-      } left) within ${left}, or the series is lost.`;
     }
   }
   return 'Your next reading is ready. Once drawn, you have 12 hours to complete it.';

@@ -29,8 +29,9 @@ import {
 import AppMenuItem from '../component/AppMenuItem';
 import RecentNotifications from '../component/RecentNotifications';
 import ProfileAccessRequests from '@/features/members/component/ProfileAccessRequests';
+import AdoptionRequests from '@/features/members/component/AdoptionRequests';
 import OffersPanel from '@/features/offers/component/OffersPanel';
-import { useOffers, useProfileAccessRequests } from '@/services/queries';
+import { useAdoptionRequests, useOffers, useProfileAccessRequests } from '@/services/queries';
 import ProfileSubScreen, {
   ComingSoon,
   GUTTER,
@@ -70,6 +71,8 @@ const Reminders = () => {
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const accessRequests = useProfileAccessRequests();
+  // Collectors who would like to adopt one of the user's unconverted series.
+  const adoptionRequests = useAdoptionRequests();
   // Offers on the user's NFTs, and their own.
   const offers = useOffers();
   const user = useCurrentUser();
@@ -211,6 +214,11 @@ const Reminders = () => {
         />
       }
     >
+      {adoptionRequests.data?.requests.length ? (
+        <SubSection title="Requests to adopt your series" bleed>
+          <AdoptionRequests />
+        </SubSection>
+      ) : null}
       {offers.data?.received.length || offers.data?.sent.length ? (
         <SubSection title="Offers" bleed>
           <OffersPanel />

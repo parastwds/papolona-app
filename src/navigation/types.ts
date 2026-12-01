@@ -62,6 +62,7 @@ export type RootStackParamList = {
   // The marketplace (from Discover) and one listing opened.
   Marketplace: undefined;
   Listing: { id: string };
+  Adoption: { seriesId: string };
   PackageDetail: { id: PackageId };
   RetreatDetail: undefined;
   // Direct messages.

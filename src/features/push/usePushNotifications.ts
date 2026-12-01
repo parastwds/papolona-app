@@ -16,7 +16,7 @@ const TABS = new Set<string>(Object.values(BOTTOMTABSCREN));
 // What a push's arrival makes stale, so the screen it opens shows it.
 const STALE: Record<string, readonly (readonly unknown[])[]> = {
   messages: [queryKeys.dmsAll, queryKeys.profileAccessRequests],
-  market: [queryKeys.offers, queryKeys.marketAll, queryKeys.seriesAll, queryKeys.penniesAll, queryKeys.artAll],
+  market: [queryKeys.offers, queryKeys.adoptionAll, queryKeys.marketAll, queryKeys.seriesAll, queryKeys.penniesAll, queryKeys.artAll],
   membership: [queryKeys.membership],
   readings: [],
 };

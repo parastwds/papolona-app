@@ -20,6 +20,16 @@ const shortDate = (iso: string) =>
 export function activeSummary(active: ActiveStatus, now = Date.now()) {
   const until = active.activeUntil ? new Date(active.activeUntil).getTime() : 0;
   const daysLeft = Math.ceil((until - now) / DAY);
+  // A Creative Investor is active without the package or conversions.
+  if (active.isActive && active.creativeInvestorUntil) {
+    return {
+      title: `Active as a Creative Investor until ${shortDate(
+        active.creativeInvestorUntil,
+      )}`,
+      text: 'You can sell without converting an NFT while it lasts.',
+      warn: false,
+    };
+  }
   if (active.isActive) {
     return {
       title: `Active member until ${shortDate(active.activeUntil!)}`,
