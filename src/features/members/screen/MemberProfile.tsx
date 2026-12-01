@@ -48,9 +48,10 @@ const joined = (iso: string) =>
   new Date(iso).toLocaleDateString([], { month: 'long', year: 'numeric' });
 
 /**
- * A member's profile, opened from search in Discover: who they are and how
- * many readings and NFTs they have. Their readings and NFTs stay locked until
- * they approve your request to see them. From here you message them (a
+ * A member's profile, opened from search in Discover: who they are, and every
+ * emblem set they hold, NFTs among them (emblems are public). The words behind
+ * them, their readings' questions and interpretations, stay locked until they
+ * approve your request to read them. From here you message them (a
  * request, or the conversation once accepted) and block or unblock them.
  */
 const MemberProfile = ({ navigation, route }: Props) => {
@@ -97,21 +98,21 @@ const MemberProfile = ({ navigation, route }: Props) => {
         ? 'Request sent'
         : p.access === 'denied'
         ? 'Ask again'
-        : 'Request access';
+        : 'Ask to read their readings';
     return (
       <View style={styles.locked}>
         <View style={styles.lockDisc}>
           <Lock size={22} color={GOLD} strokeWidth={1.7} />
         </View>
-        <Text style={styles.lockedTitle}>Readings and NFTs are private</Text>
+        <Text style={styles.lockedTitle}>Readings are private</Text>
         <Text style={styles.lockedText}>
           {p.access === 'pending'
-            ? `${p.member.name} has your request. You’ll see their readings and NFTs once they approve it.`
+            ? `${p.member.name} has your request. You’ll read their questions and interpretations once they approve it.`
             : p.access === 'denied'
             ? `${p.member.name} didn’t share them this time. You can ask again.`
-            : `Ask ${p.member.name} to share their ${p.stats.readings} ${
-                p.stats.readings === 1 ? 'reading' : 'readings'
-              } and ${p.stats.nfts} ${p.stats.nfts === 1 ? 'NFT' : 'NFTs'} with you.`}
+            : `Their emblems are public. Ask ${p.member.name} to read the questions and interpretations behind their ${
+                p.stats.readings
+              } ${p.stats.readings === 1 ? 'reading' : 'readings'}.`}
         </Text>
         {p.blocked ? null : (
           <Pressable
@@ -137,49 +138,58 @@ const MemberProfile = ({ navigation, route }: Props) => {
     );
   };
 
+  /**
+   * One public emblem set: an NFT (offer on it), one open to adoption or protected (its adoption page),
+   * or one still in progress. On their own profile, each opens in the Gallery.
+   */
+  const renderEmblem = (p: Profile, s: NftSeries) => {
+    const self = p.access === 'self';
+    const nft = !!s.convertedAt;
+    const protectedUntil = s.protectedUntil ? new Date(s.protectedUntil) : null;
+    const open = !!protectedUntil && protectedUntil <= new Date();
+    const note = nft
+      ? p.myOffers?.[s.id]
+        ? // Short, to fit under a tile three across.
+          `Offered ${p.myOffers[s.id].amount.toLocaleString('en')}`
+        : s.listing
+        ? 'For sale'
+        : self
+        ? 'NFT'
+        : 'Make an offer'
+      : open
+      ? 'Open to adoption'
+      : protectedUntil
+      ? 'Protected'
+      : s.status === 'active'
+      ? 'In progress'
+      : undefined;
+    const onPress = () => {
+      if (self) navigation.navigate(SCREENS.seriesDetail, { seriesId: s.id });
+      else if (nft && s.listing) navigation.navigate(SCREENS.listing, { id: s.listing.id });
+      else if (nft) setOfferFor(s);
+      else navigation.navigate(SCREENS.adoption, { seriesId: s.id });
+    };
+    return (
+      <EmblemTile
+        key={s.id}
+        artworkKey={s.artworkKey}
+        rarity={s.rarity}
+        length={s.length}
+        width={tileWidth}
+        plain
+        nft={nft}
+        revealedTiles={s.status === 'completed' ? undefined : s.revealedTiles}
+        note={note}
+        accessibilityLabel={`${tierOf(s).label}${nft ? ' NFT' : ''}, ${s.length} readings${
+          note ? `, ${note}` : ''
+        }. Open.`}
+        onPress={onPress}
+      />
+    );
+  };
+
   const renderOpen = (p: Profile) => (
     <>
-      <Text accessibilityRole="header" style={styles.subheading}>
-        NFTs
-      </Text>
-      {p.nfts?.length ? (
-        <View style={styles.grid}>
-          {p.nfts.map(s => (
-            <EmblemTile
-              key={s.id}
-              artworkKey={s.artworkKey}
-              rarity={s.rarity}
-              length={s.length}
-              width={tileWidth}
-              plain
-              nft
-              note={
-                p.myOffers?.[s.id]
-                  ? // Short, to fit under a tile three across.
-                    `Offered ${p.myOffers[s.id].amount.toLocaleString('en')}`
-                  : s.listing
-                  ? 'For sale'
-                  : p.access === 'self'
-                  ? undefined
-                  : 'Make an offer'
-              }
-              accessibilityLabel={`${tierOf(s).label} NFT, ${s.length} readings${
-                p.access === 'self' ? '' : '. Make an offer'
-              }`}
-              onPress={() =>
-                p.access === 'self'
-                  ? navigation.navigate(SCREENS.seriesDetail, { seriesId: s.id })
-                  : setOfferFor(s)
-              }
-            />
-          ))}
-        </View>
-      ) : (
-        <Text style={styles.muted}>No NFTs yet.</Text>
-      )}
-      <Text accessibilityRole="header" style={styles.subheading}>
-        Readings
-      </Text>
       {p.readings?.length ? (
         <View style={styles.readings}>
           {p.readings.map(r => (
@@ -299,35 +309,19 @@ const MemberProfile = ({ navigation, route }: Props) => {
           </>
         ) : null}
 
-        {/* Series whose protection has ended unconverted: their emblems are public. */}
-        {p.adoptable?.length ? (
-          <>
-            <Text accessibilityRole="header" style={styles.subheading}>
-              Open to adoption
-            </Text>
-            <Text style={[styles.muted, styles.adoptNote]}>
-              {p.access === 'self'
-                ? 'Not converted within 30 days: Collectors can see these emblems and adopt them. Convert one to keep it yours.'
-                : 'Not converted by their maker. Collectors can ask to see the readings, then adopt one for its conversion fee.'}
-            </Text>
-            <View style={styles.grid}>
-              {p.adoptable.map(s => (
-                <EmblemTile
-                  key={s.id}
-                  artworkKey={s.artworkKey}
-                  rarity={s.rarity}
-                  length={s.length}
-                  width={tileWidth}
-                  plain
-                  note={s.conversionPrice ? `${s.conversionPrice.amountCents.toLocaleString('en')} pennies` : undefined}
-                  accessibilityLabel={`${tierOf(s).label} series open to adoption. Open.`}
-                  onPress={() => navigation.navigate(SCREENS.adoption, { seriesId: s.id })}
-                />
-              ))}
-            </View>
-          </>
-        ) : null}
+        {/* Emblems are public: every set they hold, NFTs among them. Only the words behind them are private. */}
+        <Text accessibilityRole="header" style={styles.subheading}>
+          Emblems
+        </Text>
+        {p.emblems?.length ? (
+          <View style={styles.grid}>{p.emblems.map(s => renderEmblem(p, s))}</View>
+        ) : (
+          <Text style={styles.muted}>No emblems yet.</Text>
+        )}
 
+        <Text accessibilityRole="header" style={styles.subheading}>
+          Readings
+        </Text>
         {open ? renderOpen(p) : renderLocked(p)}
       </ScrollView>
     );
@@ -476,7 +470,6 @@ const styles = StyleSheet.create({
   lockedTitle: { marginTop: hp(12), color: CREAM, fontFamily: 'serif', fontSize: font(19) },
   lockedText: { marginTop: hp(6), color: MUTED, fontSize: font(14), lineHeight: font(21), textAlign: 'center' },
   lockButton: { marginTop: hp(16), alignSelf: 'center', minWidth: wp(180) },
-  adoptNote: { marginBottom: hp(10) },
   subheading: { marginTop: hp(26), marginBottom: hp(10), color: CREAM, fontFamily: 'serif', fontSize: font(20) },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: EMBLEM_GAP, rowGap: hp(18) },
   muted: { color: MUTED, fontSize: font(14), lineHeight: font(21) },

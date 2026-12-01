@@ -82,7 +82,15 @@ function statusText(d: AdoptionDetail, canConvert: boolean) {
   if (r?.status === 'cancelled' || r?.status === 'adopted') {
     return r.status === 'adopted' ? 'You adopted this series.' : 'This series has been adopted by another Collector.';
   }
-  if (!d.open) return 'This series is no longer open to adoption.';
+  if (!d.open) {
+    if (d.protectedUntil && new Date(d.protectedUntil) > new Date()) {
+      return `Protected until ${formatDate(d.protectedUntil)}. Collectors can adopt it after that, unless ${owner} converts it first.`;
+    }
+    if (d.series.convertedAt) return `An NFT owned by ${owner}.`;
+    return d.series.status === 'active'
+      ? `${owner} is still making this series.`
+      : 'This series is not open to adoption.';
+  }
   if (!r) {
     if (!d.isCollector) {
       return 'Only Collector members and Creative Investors can adopt a series. Its emblems are shown to everyone.';
@@ -348,10 +356,12 @@ const Adoption = ({ navigation, route }: Props) => {
   const title = query.data
     ? query.data.adopted
       ? 'Adopted'
-      : query.data.mine && !query.data.open
+      : query.data.open
+      ? 'Open to adoption'
+      : query.data.protectedUntil && new Date(query.data.protectedUntil) > new Date()
       ? 'Protected'
-      : 'Open to adoption'
-    : 'Adoption';
+      : `${levelOf(query.data)} series`
+    : 'Series';
 
   return (
     <TabBackground deep blurred={confirming}>

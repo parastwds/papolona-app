@@ -1794,7 +1794,9 @@ export type MemberProfile = {
   access: ProfileAccess;
   dm: { state: 'none' | DmState; threadId: string | null };
   blocked: 'by_me' | null;
-  // Only with access.
+  // Every emblem set they hold, NFTs among them: emblems are public.
+  emblems?: NftSeries[];
+  // Only with access: the words behind the emblems.
   readings?: {
     id: string;
     clue: string;
@@ -1803,6 +1805,7 @@ export type MemberProfile = {
     coherent: boolean;
     interpretation: string;
   }[];
+  // Their NFTs (public, also among emblems).
   nfts?: NftSeries[];
   // The viewer's own offers waiting on these NFTs: { [seriesId]: { id, amount } }.
   myOffers?: Record<string, { id: string; amount: number }>;
