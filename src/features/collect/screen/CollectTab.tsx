@@ -191,6 +191,8 @@ const CollectTab = () => {
     [series.data],
   );
   const converted = nfts.filter(s => !s.acquired);
+  // A Collector (not a Creative Investor): no readings, so no own emblems to show.
+  const collectorOnly = membership.data?.canRead === false;
   const bought = nfts.filter(s => s.acquired);
   const wallet = membership.data?.wallet;
 
@@ -495,11 +497,20 @@ const CollectTab = () => {
                 onPress={() => navigation.navigate(SCREENS.membership)}
               />
             ) : null}
-            <SectionTitle title="My Papolona gallery" count={emblems.length} />
-            {renderGallery()}
-            <View style={styles.sectionGap} />
-            <SectionTitle title="My NFT investments" count={converted.length} />
-            {renderNfts()}
+            {/* Collectors don't read: their own emblems and NFTs show only if they have some from before. */}
+            {collectorOnly && emblems.length === 0 ? null : (
+              <>
+                <SectionTitle title="My Papolona gallery" count={emblems.length} />
+                {renderGallery()}
+                <View style={styles.sectionGap} />
+              </>
+            )}
+            {collectorOnly && converted.length === 0 ? null : (
+              <>
+                <SectionTitle title="My NFT investments" count={converted.length} />
+                {renderNfts()}
+              </>
+            )}
             {renderBought()}
             {renderMyArt()}
             {renderBoughtArt()}

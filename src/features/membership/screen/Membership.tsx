@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe,
+  Gem,
   Grid3x3,
   NotebookPen,
   ShieldCheck,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react-native';
 
 import AppBottomModal from '@/components/AppBottomModal';
+import EdgeFade from '@/components/EdgeFade';
 import { font, hp, wp } from '@/utils/responsive';
 import { COLORS as THEME_COLORS } from '@/theme/colors';
 import { RootStackParamList } from '@/navigation/types';
@@ -56,7 +58,7 @@ const INCLUDED: { Icon: LucideIcon; title: string; text: string }[] = [
     title: 'Butterfly emblems',
     text: 'From a Triple (3) up',
   },
-  { Icon: ShieldCheck, title: 'NFT conversion', text: 'From $90' },
+  { Icon: ShieldCheck, title: 'NFT conversion', text: 'From 9,000 pennies' },
   { Icon: Store, title: 'Marketplace', text: 'Sell as an active member' },
   { Icon: Globe, title: 'Collective artwork', text: 'Your NFTs on show' },
   { Icon: NotebookPen, title: 'Your journal', text: 'Every day, as before' },
@@ -155,6 +157,8 @@ const Step = ({
  * Sensitisation Package is not shown here: it is in Purchases once bought, on the marketplace until then.
  */
 const Membership = ({ navigation }: Props) => {
+  // The scroll runs to the bottom of the screen; its content clears the home indicator.
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const membership = useMembership();
   const [changing, setChanging] = useState(false);
@@ -295,6 +299,22 @@ const Membership = ({ navigation }: Props) => {
               {summary.title}
             </Text>
             <View style={styles.steps}>
+              {/* Selling needs the package once, as well as a recent conversion. */}
+              <Step
+                Icon={Gem}
+                done={active.stoneOrdered}
+                title="The Sensitisation Package"
+                text={
+                  active.stoneOrdered
+                    ? 'Done. You have your package.'
+                    : 'Bought once. Open it on the marketplace.'
+                }
+                onPress={
+                  active.stoneOrdered
+                    ? undefined
+                    : () => navigation.navigate(SCREENS.packageDetail, { id: 'stone_triptych' })
+                }
+              />
               <Step
                 Icon={ShieldCheck}
                 done={converting}
@@ -399,7 +419,7 @@ const Membership = ({ navigation }: Props) => {
       style={styles.background}
     >
       <View style={styles.overlay} />
-      <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.flex} edges={['top']}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -418,12 +438,17 @@ const Membership = ({ navigation }: Props) => {
           </View>
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {renderBody()}
-        </ScrollView>
+        {/* Content fades into the dark at both ends instead of being cut off at a line. */}
+        <View style={styles.flex}>
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + hp(48) }]}
+            showsVerticalScrollIndicator={false}
+          >
+            {renderBody()}
+          </ScrollView>
+          <EdgeFade edge="top" height={48} />
+          <EdgeFade edge="bottom" height={insets.bottom + 40} />
+        </View>
       </SafeAreaView>
 
       {data?.isMember ? (

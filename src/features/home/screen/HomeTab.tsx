@@ -161,10 +161,15 @@ const HomeTab = () => {
           onOpenMembership={() => navigation.navigate(SCREENS.membership)}
         />
 
-        <StatsPanel />
-        <MonthDensity
-          onOpenDay={day => navigation.navigate(SCREENS.journalThread, { day })}
-        />
+        {/* Reading stats and the journal's month: not for Collectors, who don't read. */}
+        {collectorOnly ? null : (
+          <>
+            <StatsPanel />
+            <MonthDensity
+              onOpenDay={day => navigation.navigate(SCREENS.journalThread, { day })}
+            />
+          </>
+        )}
       </ScrollView>
     </TabBackground>
   );
