@@ -1,14 +1,9 @@
 import { Platform } from 'react-native';
 
-// Set EXPO_PUBLIC_API_URL in .env to reach the backend from a physical phone.
-// The fallback keeps local emulator/simulator development convenient.
-const DEFAULT_API_BASE_URL = `http://${
-  Platform.OS === 'android' ? '10.0.2.2' : 'localhost'
-}:4000/api/v1`;
-// LOCAL TESTING: the hosted backend is switched off so the app uses the local
-// one. To go back, use the commented line (and uncomment EXPO_PUBLIC_API_URL in .env).
-// const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
-const API_BASE_URL = DEFAULT_API_BASE_URL;
+// The hosted backend. EXPO_PUBLIC_API_URL in .env overrides it: for a backend on this machine,
+// http://localhost:4000/api/v1 from the iOS simulator, http://10.0.2.2:4000/api/v1 from the Android emulator.
+const HOSTED_API_BASE_URL = 'https://papolona-backend-gamma.vercel.app/api/v1';
+const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || HOSTED_API_BASE_URL).replace(/\/+$/, '');
 
 export type ApiError = Error & { code?: string; status?: number };
 
