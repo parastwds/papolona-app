@@ -354,8 +354,8 @@ const ReadingDetail = ({
       {/* The bites, two to a row: letters from the clue and what they mean. */}
       {parts.length > 0 ? (
         <View style={styles.bites}>
-          {parts.map(part => (
-            <View key={part.part} style={styles.bite}>
+          {parts.map((part, i) => (
+            <View key={`${i}-${part.part}`} style={styles.bite}>
               <Text style={styles.biteLetters}>{part.part}</Text>
               <Text style={styles.biteMeaning}>{part.meaning}</Text>
             </View>

@@ -154,7 +154,7 @@ const DiscoverTab = () => {
         {/* Always here: the Sensitisation Package, the retreat, and the NFTs for sale. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Marketplace. The Sensitisation Package, the retreat, published series, ${nftLine}. Open.`}
+          accessibilityLabel={`Marketplace. The Sensitisation Package, the retreat ${nftLine}. Open.`}
           onPress={() => navigation.navigate(SCREENS.marketplace)}
           style={({ pressed }) => [
             styles.marketButton,
@@ -171,8 +171,9 @@ const DiscoverTab = () => {
           <View style={styles.marketBody}>
             <Text style={styles.marketTitle}>Open the Marketplace</Text>
             <Text style={styles.marketText} numberOfLines={3}>
-              The Sensitisation Package, the Château de Puycharnaud retreat,
-              published series {nftLine}.
+              The Sensitisation Package, the Château de Puycharnaud retreat
+              {' '}
+              {nftLine}.
             </Text>
           </View>
           <ChevronRight size={20} color="#E8D58A" strokeWidth={1.6} />

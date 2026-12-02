@@ -427,6 +427,8 @@ export type Membership = {
   allowedSeriesLengths?: number[];
   // False for Explorers: they cannot convert emblems into NFTs or sell.
   canProfit?: boolean;
+  // False for Collectors (unless Creative Investors): their membership is for buying NFTs, not reading.
+  canRead?: boolean;
   // What a Creator or Collector must do each period to keep their membership.
   standing?: Standing;
   // Set once, when the member was just moved back to Explorer: the membership they lost.

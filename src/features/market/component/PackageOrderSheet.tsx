@@ -153,7 +153,10 @@ const PackageOrderSheet = ({
           </View>
         </>
       ) : null}
-      <PennyBalance needed={pkg?.totalCents} onBuy={onClose} />
+      {/* The package is paid in real money; older servers still price it in pennies. */}
+      {pkg?.currency === PENNIES ? (
+        <PennyBalance needed={pkg.totalCents} onBuy={onClose} />
+      ) : null}
       {message ? <Text style={styles.error}>{message}</Text> : null}
       <AppButton
         title={pkg ? `Buy for ${price(pkg.totalCents)}` : 'Buy'}

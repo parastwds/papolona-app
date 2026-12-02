@@ -44,15 +44,15 @@ export function activeSummary(active: ActiveStatus, now = Date.now()) {
     };
   }
   const steps = [
-    !active.stoneOrdered && 'buy the Sensitisation Package',
-    !(until > now) && 'convert an emblem into an NFT',
+    !active.stoneOrdered && 'get the Sensitisation Package',
+    !(until > now) && 'convert an NFT',
   ].filter(Boolean) as string[];
   const ended = Boolean(active.activeUntil) && until <= now;
   return {
     title: ended
       ? 'Your active membership has ended'
       : 'Become an active member',
-    text: `To sell on the marketplace, ${steps.join(' and ')}.`,
+    text: `To sell, ${steps.join(' and ')}.`,
     warn: ended,
   };
 }

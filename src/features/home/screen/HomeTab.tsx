@@ -15,7 +15,7 @@ import { BOTTOMTABSCREN, SCREENS } from '@/constants/screens';
 import TabBackground from '@/components/TabBackground';
 import CustomHeader from '@/components/CustomHeader';
 import { RootStackParamList, RootTabParamList } from '@/navigation/types';
-import { useWall } from '@/services/queries';
+import { useMembership, useWall } from '@/services/queries';
 import { artworkFor, readingLevelOf, tierOf } from '@/features/series/artworks';
 import EmblemSet from '@/features/series/component/EmblemSet';
 import MembershipProgress from '../component/MembershipProgress';
@@ -46,6 +46,9 @@ const HomeTab = () => {
         NativeStackNavigationProp<RootStackParamList>
       >
     >();
+  // Collectors don't read: their main button opens the marketplace.
+  const membership = useMembership();
+  const collectorOnly = membership.data?.canRead === false;
   // The reading of the day: one of the longest (most meaningful) completed
   // series on the collective artwork in Discover, the same one all day; a demo
   // emblem while the wall is empty.
@@ -131,13 +134,19 @@ const HomeTab = () => {
 
         <Pressable
           accessibilityRole="button"
-          onPress={beginExperienceHandler}
+          onPress={
+            collectorOnly
+              ? () => navigation.navigate(SCREENS.marketplace)
+              : beginExperienceHandler
+          }
           style={({ pressed }) => [
             styles.startButton,
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.startButtonText}>Start new reading</Text>
+          <Text style={styles.startButtonText}>
+            {collectorOnly ? 'Open the Marketplace' : 'Start new reading'}
+          </Text>
           <ArrowRight size={17} color="#172016" strokeWidth={2} />
         </Pressable>
 

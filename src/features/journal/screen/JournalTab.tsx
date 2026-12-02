@@ -54,6 +54,7 @@ import {
   useActiveSeries,
   useClueStatus,
   useJournalEntries,
+  useMembership,
   useProbation,
   useReadings,
   useSeriesList,
@@ -148,6 +149,9 @@ const JournalTab = () => {
   const [spokeInterpretation, setSpokeInterpretation] = useState(false);
   const probation = useProbation();
   const isMember = probation.data?.status === 'member';
+  // Collectors don't read: their Journal points them to the marketplace instead.
+  const membershipStatus = useMembership();
+  const readsNot = membershipStatus.data?.canRead === false;
   // Members draw their clues inside a series, so the Journal needs to know of one.
   const activeSeries = useActiveSeries(isMember);
   // Series left unfinished (abandoned or failed): their emblems are kept here, not in the Gallery.
@@ -1086,8 +1090,8 @@ ${text}`
         </View>
         {result.parts.length > 0 && (
           <View style={styles.verdictParts}>
-            {result.parts.map(part => (
-              <Text key={part.part} style={styles.verdictPart}>
+            {result.parts.map((part, i) => (
+              <Text key={`${i}-${part.part}`} style={styles.verdictPart}>
                 <Text style={styles.verdictPartLetters}>{part.part}</Text>
                 {'  '}
                 {part.meaning}
@@ -1473,7 +1477,24 @@ ${text}`
   // interpretation (the clue is drawn for the question, so the question comes
   // first); then, for members, the series in a box of its own. A series is
   // optional: readings can be drawn without one.
+  // A Collector: no readings, only the way to the NFTs.
+  const renderCollector = () => (
+    <View style={[styles.today, styles.box]}>
+      <Text style={styles.collectorTitle}>Readings aren’t part of Collector</Text>
+      <Text style={styles.collectorText}>Collectors buy NFTs.</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => navigation.navigate(SCREENS.marketplace)}
+        style={({ pressed }) => [styles.collectorButton, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={styles.collectorButtonText}>Open the Marketplace</Text>
+      </Pressable>
+    </View>
+  );
+
   const renderToday = () => {
+    // A reading already open (drawn before becoming a Collector) can still be finished.
+    if (readsNot && !awaitingInterpretation) return renderCollector();
     // The verdict on the reading the question card shows (none before a draw).
     const judged = shownReading?.interpretation;
     const series = activeSeries.data;
@@ -2019,6 +2040,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(4, 10, 7, 0.55)',
   },
   seriesBox: { marginTop: hp(16) },
+  collectorTitle: { color: '#F1EEE0', fontSize: font(17), fontWeight: '600' },
+  collectorText: { marginTop: hp(4), color: '#B4B8AB', fontSize: font(14) },
+  collectorButton: {
+    marginTop: hp(14),
+    paddingVertical: hp(12),
+    alignItems: 'center',
+    borderRadius: 24,
+    backgroundColor: '#D9C77E',
+  },
+  collectorButtonText: { color: '#172016', fontSize: font(15), fontWeight: '700' },
   partHead: {
     minHeight: 44,
     flexDirection: 'row',

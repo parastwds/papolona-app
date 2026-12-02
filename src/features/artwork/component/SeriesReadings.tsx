@@ -97,8 +97,8 @@ const SeriesReadings = ({ readings, hidden, judgement, hiddenNote }: Props) => {
           {reading.parts.length > 0 ? (
             <>
               <Text style={styles.label}>The clue, part by part</Text>
-              {reading.parts.map(part => (
-                <Text key={part.part} style={styles.text}>
+              {reading.parts.map((part, i) => (
+                <Text key={`${i}-${part.part}`} style={styles.text}>
                   <Text style={styles.part}>{part.part}</Text> {part.meaning}
                 </Text>
               ))}

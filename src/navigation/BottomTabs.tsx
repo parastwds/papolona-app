@@ -7,6 +7,7 @@ import { RootTabParamList } from './types';
 import { BOTTOMTABSCREN } from '@/constants/screens';
 import CustomTabbar from './customBottom/CustomTabbar';
 import { usePushNotifications } from '@/features/push/usePushNotifications';
+import { useMembership } from '@/services/queries';
 
 // SCREEN
 import HomeTab from '@/features/home/screen/HomeTab';
@@ -26,6 +27,8 @@ const rednerTabBar = (props: BottomTabBarProps) => {
 export default function BottomTabs() {
   // Signed in from here on: push notifications are set up, and a tapped one opens its screen.
   usePushNotifications();
+  // Collectors don't read (Creative Investors do): no Journal tab for them.
+  const readsNot = useMembership().data?.canRead === false;
   return (
     <Tab.Navigator tabBar={rednerTabBar} screenOptions={{ headerShown: false }}>
       <Tab.Screen
@@ -33,11 +36,13 @@ export default function BottomTabs() {
         component={HomeTab}
         options={{ title: BOTTOMTABSCREN.home }}
       />
-      <Tab.Screen
-        name={BOTTOMTABSCREN.journal}
-        component={JournalTab}
-        options={{ title: BOTTOMTABSCREN.journal }}
-      />
+      {readsNot ? null : (
+        <Tab.Screen
+          name={BOTTOMTABSCREN.journal}
+          component={JournalTab}
+          options={{ title: BOTTOMTABSCREN.journal }}
+        />
+      )}
       <Tab.Screen
         name={BOTTOMTABSCREN.discover}
         component={DiscoverTab}

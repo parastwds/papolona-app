@@ -25,6 +25,9 @@ import { LEVELS, rarityOf } from '../artworks';
 import SeriesCard from './SeriesCard';
 import { Butterfly } from './Butterfly';
 
+// The butterfly artwork other sheets wear (see JournalTab, SeriesDetail).
+const SHEET_ARTWORK = require('@assets/onboarding_bg.png');
+
 type SeriesLength = SeriesOption['length'];
 
 const CREAM = '#F1EEE0';
@@ -110,7 +113,7 @@ const SeriesBox = ({ startLocked = false }: Props) => {
   const isAllowed = (length: SeriesLength) =>
     !allowed || allowed.length === 0 || allowed.includes(length);
   const [selected, setSelected] = useState<SeriesLength | null>(null);
-  // The level an Explorer tapped that needs Creator or Collector: the pop-up.
+  // The level an Explorer tapped that needs Creator: the pop-up.
   const [lockedTap, setLockedTap] = useState<Choice | null>(null);
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -187,7 +190,7 @@ const SeriesBox = ({ startLocked = false }: Props) => {
         accessibilityRole="radio"
         accessibilityState={{ selected: on }}
         accessibilityLabel={`Level ${number}: ${c.length} readings. ${c.about}${
-          locked ? ' Needs Creator or Collector.' : ''
+          locked ? ' Needs Creator.' : ''
         }`}
         onPress={() => (locked ? setLockedTap(c) : choose(c.length))}
         hitSlop={8}
@@ -307,7 +310,11 @@ const SeriesBox = ({ startLocked = false }: Props) => {
       {message ? <Text style={styles.error}>{message}</Text> : null}
 
       {/* An Explorer tapped a level beyond Level 1: how to upgrade. */}
-      <AppBottomModal visible={lockedTap !== null} onClose={() => setLockedTap(null)}>
+      <AppBottomModal
+        visible={lockedTap !== null}
+        onClose={() => setLockedTap(null)}
+        background={SHEET_ARTWORK}
+      >
         <View style={styles.upgrade}>
           <Lock size={22} color={ORANGE} strokeWidth={1.8} />
           <Text accessibilityRole="header" style={styles.upgradeTitle}>
@@ -318,7 +325,7 @@ const SeriesBox = ({ startLocked = false }: Props) => {
           <Text style={styles.upgradeText}>
             {provisional
               ? 'Complete a Level 1 series and convert it into an NFT: your first Level 1 NFT makes you a full Creator, and Levels 2, 3 and 4 open.'
-              : 'Explorers can read Single, Twin and Level 1. Become a Creator or Collector to read Levels 2, 3 and 4, and to convert and sell your series as NFTs.'}
+              : 'Explorers can read Single, Twin and Level 1. Become a Creator to read Levels 2, 3 and 4, and to convert and sell your series as NFTs.'}
           </Text>
           <Pressable
             accessibilityRole="button"

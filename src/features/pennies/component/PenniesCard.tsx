@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Coins, Gift } from 'lucide-react-native';
 
 import { getErrorMessage } from '@/services/api';
-import { useWallet } from '@/services/queries';
+import { useMembership, useWallet } from '@/services/queries';
 import { queryKeys } from '@/services/queryKeys';
 import { claimDailyBonus, formatPennies } from '@/services/session';
 import { font, hp, wp } from '@/utils/responsive';
@@ -16,6 +16,8 @@ import { font, hp, wp } from '@/utils/responsive';
 const PenniesCard = ({ onOpen }: { onOpen: () => void }) => {
   const queryClient = useQueryClient();
   const wallet = useWallet();
+  // Collectors don't read, so no reading price for them.
+  const readsNot = useMembership().data?.canRead === false;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const data = wallet.data;
@@ -72,7 +74,8 @@ const PenniesCard = ({ onOpen }: { onOpen: () => void }) => {
         </Pressable>
       ) : (
         <Text style={styles.note}>
-          Today’s bonus is claimed. A reading costs {formatPennies(data.prices.reading)}.
+          Today’s bonus is claimed.
+          {readsNot ? '' : ` A reading costs ${formatPennies(data.prices.reading)}.`}
         </Text>
       )}
       {message ? <Text style={styles.error}>{message}</Text> : null}

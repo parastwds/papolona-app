@@ -220,8 +220,8 @@ const CluePrompt = ({
               style={({ pressed }) => [styles.option, pressed && styles.pressed]}
             >
               <Text style={styles.optionSplit}>{splitLabel(option)}</Text>
-              {option.parts.map(part => (
-                <Text key={part.part} style={styles.optionPart}>
+              {option.parts.map((part, i) => (
+                <Text key={`${i}-${part.part}`} style={styles.optionPart}>
                   <Text style={styles.optionPartLetters}>{part.part}</Text>
                   {`  ${part.meaning}`}
                 </Text>

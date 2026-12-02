@@ -6,9 +6,7 @@
     [
       "expo-splash-screen",
       {
-        "backgroundColor": "#17200C",
-        "image": "./assets/papolona_splash.png",
-        "resizeMode": "cover"
+        "backgroundColor": "#17200C"
       }
     ],
     [

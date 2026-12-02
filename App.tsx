@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   StatusBar,
   StyleSheet,
   useColorScheme,
@@ -35,6 +34,9 @@ const splashImage = require('./assets/papolona_splash.png');
 // How long the splash shows before it fades into the app, and how long the fade takes.
 const SPLASH_MS = 4000;
 const SPLASH_FADE_MS = 800;
+// The native launch screen is the splash's plain background colour (iOS renders launch-screen images at a low
+// resolution, so the art would flash blurry); the art fades in over it once it has loaded.
+const SPLASH_ART_FADE_IN_MS = 350;
 
 // Clue strings are set in Doto, a dot matrix face, for their quantum origin (see CLUE_FONT); screen titles such
 // as "Question 1" in Montserrat Alternates (see TITLE_FONT), and the question beneath in Josefin
@@ -57,6 +59,14 @@ function App() {
     () => !Notifications.getLastNotificationResponse(),
   );
   const splashOpacity = useRef(new Animated.Value(1)).current;
+  const splashArtOpacity = useRef(new Animated.Value(0)).current;
+  const showSplashArt = () =>
+    Animated.timing(splashArtOpacity, {
+      toValue: 1,
+      duration: SPLASH_ART_FADE_IN_MS,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
 
   // The splash shows for SPLASH_MS, then fades into the app (the app loads behind it meanwhile).
   // A notification tapped while it shows closes it at once.
@@ -109,10 +119,12 @@ function App() {
             accessibilityLabel="Papolona"
             style={[styles.splash, { opacity: splashOpacity }]}
           >
-            <Image
+            <Animated.Image
               source={splashImage}
               resizeMode="cover"
-              style={styles.splashImage}
+              fadeDuration={0}
+              onLoad={showSplashArt}
+              style={[styles.splashImage, { opacity: splashArtOpacity }]}
             />
           </Animated.View>
         )}

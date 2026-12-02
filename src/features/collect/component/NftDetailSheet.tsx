@@ -10,6 +10,9 @@ import EmblemSet from '@/features/series/component/EmblemSet';
 import RarityMark from '@/features/series/component/RarityMark';
 import { font, hp } from '@/utils/responsive';
 
+// The butterfly artwork other sheets wear.
+const SHEET_ARTWORK = require('@assets/onboarding_bg.png');
+
 // What the card shows: an NFT the user holds (converted or bought), or one they sold.
 export type NftDetail =
   | { kind: 'own'; series: NftSeries }
@@ -108,7 +111,7 @@ const NftDetailSheet = ({
   const series = detail.kind === 'own' ? detail.series : detail.listing.series;
   const facts = factsOf(detail);
   return (
-    <AppBottomModal visible onClose={onClose}>
+    <AppBottomModal visible onClose={onClose} background={SHEET_ARTWORK}>
       <View style={styles.head}>
         <View style={styles.titleRow}>
           <RarityMark rarity={series.rarity} length={series.length} size={14} />

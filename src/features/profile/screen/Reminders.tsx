@@ -33,7 +33,6 @@ import AdoptionRequests from '@/features/members/component/AdoptionRequests';
 import OffersPanel from '@/features/offers/component/OffersPanel';
 import { useAdoptionRequests, useOffers, useProfileAccessRequests } from '@/services/queries';
 import ProfileSubScreen, {
-  ComingSoon,
   GUTTER,
   HeaderAction,
   RowDivider,
@@ -139,8 +138,7 @@ const Reminders = () => {
         <View style={styles.gutter}>
           <Text style={subText.rowTitle}>No reminders yet</Text>
           <Text style={subText.rowDescription}>
-            Add one and it will be emailed to you at the time you pick: once, or
-            every day, week or month.
+            Tap New to add one.
           </Text>
         </View>
       );
@@ -240,9 +238,8 @@ const Reminders = () => {
 
       <SubSection>
         <Text style={subText.note}>
-          Reminders are emailed to {user.data?.email ?? 'your email'} at the
-          time you set, in {zone.replace(/_/g, ' ')}. Your daily reading
-          reminder and other emails are in Settings.
+          Sent to {user.data?.email ?? 'your email'}, {zone.replace(/_/g, ' ')}{' '}
+          time.
         </Text>
       </SubSection>
 
@@ -255,13 +252,6 @@ const Reminders = () => {
           title="Email notification settings"
           icon={Mail}
           onPress={() => navigation.navigate(SCREENS.settings)}
-        />
-      </SubSection>
-
-      <SubSection>
-        <ComingSoon
-          title="Push notifications"
-          text="Alerts on your phone for verdicts, reminders and when a clue can be drawn. For now these arrive by email."
         />
       </SubSection>
 

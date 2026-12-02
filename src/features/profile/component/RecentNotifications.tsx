@@ -20,7 +20,7 @@ import {
 import { font, hp, wp } from '@/utils/responsive';
 import { BOTTOMTABSCREN, SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
-import { useClueStatus, useReadings, useReminders } from '@/services/queries';
+import { useClueStatus, useMembership, useReadings, useReminders } from '@/services/queries';
 import {
   GUTTER,
   RowDivider,
@@ -69,6 +69,8 @@ const RecentNotifications = () => {
   const readings = useReadings();
   const reminders = useReminders();
   const clueStatus = useClueStatus();
+  // Collectors have no Journal: nothing here points them to it.
+  const readsNot = useMembership().data?.canRead === false;
 
   const openJournal = () =>
     navigation.navigate(SCREENS.mainTabs, { screen: BOTTOMTABSCREN.journal });
@@ -82,7 +84,7 @@ const RecentNotifications = () => {
     !last.expired &&
     last.interpretation?.verdict !== 'pass' &&
     (!last.interpretation || (last.attemptsLeft ?? 0) > 0);
-  if (stillOpen && deadline - Date.now() < 60 * 60 * 1000 && deadline > Date.now()) {
+  if (!readsNot && stillOpen && deadline - Date.now() < 60 * 60 * 1000 && deadline > Date.now()) {
     items.push({
       key: `last-hour-${last.id}`,
       icon: Hourglass,
@@ -93,7 +95,7 @@ const RecentNotifications = () => {
       onPress: openJournal,
     });
   }
-  if (clueStatus.data?.canGenerate) {
+  if (!readsNot && clueStatus.data?.canGenerate) {
     items.push({
       key: 'clue-ready',
       icon: Sparkles,

@@ -310,8 +310,7 @@ const CollectTab = () => {
     if (groups.length === 0) {
       return (
         <Text style={styles.body}>
-          None yet. Every reading Papolona passes in a series earns a butterfly
-          emblem; a completed series is one set.
+          No emblems yet.
         </Text>
       );
     }
@@ -337,8 +336,7 @@ const CollectTab = () => {
     if (converted.length === 0) {
       return (
         <Text style={styles.body}>
-          None yet. Open an emblem in your gallery to convert it into an NFT, or
-          buy one on the marketplace in Discover.
+          No NFTs yet.
         </Text>
       );
     }
@@ -505,7 +503,7 @@ const CollectTab = () => {
             {renderBought()}
             {renderMyArt()}
             {renderBoughtArt()}
-            {unfinishedCount > 0 ? (
+            {unfinishedCount > 0 && membership.data?.canRead !== false ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${unfinishedCount} unfinished series are in your Journal. Open the Journal.`}

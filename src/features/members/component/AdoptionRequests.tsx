@@ -49,9 +49,7 @@ const AdoptionRequests = () => {
   return (
     <View style={styles.wrap}>
       <Text style={styles.intro}>
-        Revealing shows them your questions and interpretations. Either way, once you answer or{' '}
-        {requests.data.noticeHours} hours pass they can adopt the series for its conversion fee, unless you convert it
-        first. You stay its maker and earn {requests.data.royaltyPercent}% each time it sells.
+        Either way they can adopt it after you answer. You earn {requests.data.royaltyPercent}% each time it sells.
       </Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {requests.data.requests.map(r => {
@@ -68,14 +66,14 @@ const AdoptionRequests = () => {
             </Pressable>
             <View style={styles.flex}>
               <Text style={styles.text}>
-                <Text style={styles.name}>{r.collector.name}</Text> would like to adopt your{' '}
+                <Text style={styles.name}>{r.collector.name}</Text> wants the readings of your{' '}
                 <Text
                   style={styles.link}
                   onPress={() => navigation.navigate(SCREENS.seriesDetail, { seriesId: r.series.id })}
                 >
                   {label} series{r.series.reference ? ` ${r.series.reference}` : ''}
-                </Text>{' '}
-                and asks to see its readings.
+                </Text>
+                .
               </Text>
               <Text style={styles.due}>Answer by {formatWhen(r.expiresAt)}</Text>
               <View style={styles.actions}>

@@ -160,9 +160,9 @@ const Wallet = () => {
               Everything in Papolona is paid in pennies: a reading costs{' '}
               {formatPennies(data.prices.reading)}, an AI clue suggestion{' '}
               {formatPennies(data.prices.cluePrompt)}, a message request{' '}
-              {formatPennies(data.prices.messageRequest)}. Conversions, NFTs,
-              memberships and the Sensitisation Package too. When you sell an
-              NFT, your share comes back as pennies.
+              {formatPennies(data.prices.messageRequest)}. Conversions, NFTs
+              and memberships too. When you sell an NFT, your share comes back
+              as pennies.
             </Text>
 
             <Pressable
