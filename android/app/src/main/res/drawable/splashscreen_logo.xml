@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launch screen shows only its background colour: Android renders a launch image small and blurry,
+     so the app's own splash art (App.tsx) fades in over this colour instead. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <solid android:color="@android:color/transparent" />
+</shape>
