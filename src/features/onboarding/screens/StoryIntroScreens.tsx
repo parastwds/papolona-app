@@ -51,7 +51,7 @@ type OpeningLivingExperimentProps = NativeStackScreenProps<
 >;
 // The opening screens run between Welcome and the questionnaire: steps 1–5.
 const GUIDING_QUESTION =
-  'Can guidance emerge when human intuition enters into dialogue with nature’s quantum level processes?';
+  'Can guidance from nature emerge when your intuition enters into dialogue with quantum level processes?';
 
 const OpeningScreen = ({ navigation }: OpeningProps) => (
   <StoryIntro
@@ -63,10 +63,10 @@ const OpeningScreen = ({ navigation }: OpeningProps) => (
     stars
     raised
     content={[
-      'Einstein expressed his perception: “The intuitive mind is a sacred gift and the rational mind a faithful servant, but we’ve created a society honouring the servant that forgets the gift”. Our self-imposed servitude is the prison, and Papolona must be our key to liberation.',
-      'Built around a simple question:',
+      'Einstein expressed his perception: “The intuitive mind is a sacred gift and the rational mind a faithful servant, but we’ve created a society honouring the servant that forgets the gift”. Our self-imposed servitude is the prison, and Papolona is our key to liberation.',
+      'Built upon a simple question:',
       { heading: GUIDING_QUESTION },
-      'Partly inspired by Roger Penrose and Stuart Hameroff’s Orch-OR theory of consciousness, Papolona explores the possibility that intuition may be connected to deeper processes within nature. Rather than asking participants to adopt a belief system, it offers a practical way to investigate this possibility through direct experience.',
+      'Partly inspired by Roger Penrose and Stuart Hameroff’s Orch-OR theory of consciousness, and partly his own perception research, Papolona explores the possibility that intuition may be inexricably connected to deeper processes within nature. Rather than asking participants to adopt a belief system, it offers a practical way to investigate this possibility through direct experience.',
       {
         image: require('../../../../assets/orch_or_overview.jpg'),
         linkText: 'See the Orch OR overview',
@@ -86,13 +86,13 @@ const OpeningHowItWorksScreen = ({ navigation }: OpeningHowItWorksProps) => (
     title="How It Works"
     raised
     content={[
-      'You ask an existential question or simply ask for guidance on your current predicament.',
+      'You ask an existential question or for guidance on your current predicament by leaving the question field blank.',
       'Papolona then presents a sequence of clues generated through quantum randomness. Your task is to interpret those clues using intuition, reflection, and personal judgement.',
       'There are no right or wrong answers. What matters is the meaning you discover.',
-      'Your interpretation becomes part of a unique collaborative artwork, preserved as an NFT. Anyone can join as a co-artist and no art skill is required.',
+      'Your interpretation becomes part of a unique collaborative artwork, that may be preserved as an NFT. Anyone can join Papolona as a co-artist and no art-making skill is required.',
       { emblem: true },
       'Whether your experience reflects creativity, coincidence, intuition, synchronicity, or interaction with a deeper layer of reality is for you to decide.',
-      'But you should know, practice makes perfect. The process is cumulative. Each interpretation influences future questions, perceptions, and decisions, creating an ongoing dialogue between you and the system.',
+      'But Mark Dolamore asks that you remain open-minded. The process is cumulative. Each interpretation influences future questions, perceptions, and decisions, creating an ongoing dialogue between you and the system.',
     ]}
     onBack={() => navigation.goBack()}
     onContinue={() => navigation.navigate(SCREENS.openingFeedback)}
@@ -107,10 +107,10 @@ const OpeningFeedbackScreen = ({ navigation }: OpeningFeedbackProps) => (
     raised
     content={[
       'Papolona is built on a simple premise:',
-      'If intuition and the clues arise from related underlying processes, then their interaction may be more than random; in other words, randomness may reflect a hidden pattern of intelligence.',
+      'If intuition and the clues offered by papolona arise from related underlying processes, then their interaction may be more than random; in other words, randomness may reflect a hidden pattern of intelligence both within our minds and within nature, in a way that generates feedback/guidance.',
       'Every interpretation influences future interpretation.',
-      'A subtle shift in perspective can change a decision. A decision can change an outcome. An outcome can reshape understanding.',
-      'Over time, these small changes can accumulate into significant personal and collective consequences. This is Papolona’s feedback loop, a practical expression of the Butterfly Effect.',
+      'A subtle shift in perspective can change a decision. A decision can change an outcome. An outcome can reshape understanding and our civilisation.',
+      'Over time, small changes accumulate into significant personal and collective consequences. This is Papolona’s feedback loop, a practical expression of the Butterfly Effect.',
     ]}
     onBack={() => navigation.goBack()}
     onContinue={() => navigation.navigate(SCREENS.openingEnigmaPrism)}
@@ -148,11 +148,10 @@ const OpeningLivingExperimentScreen = ({
     title="A Living Experiment"
     raised
     content={[
-      'Papolona does not ask you to accept any doctrine or belief.',
-      'Instead, it invites you to participate in the ongoing experiment.',
-      'The clues originate from quantum randomness. The interpretations originate from human perception.',
-      'Together they create a unique stream of judgement, reflection, and creative expression preserved as a growing body of collaborative art and collective inquiry.',
-      'At its heart, Papolona asks a single question:',
+      'Papolona does not ask you to accept any doctrine or belief, instead, it invites you to participate in the ongoing experiment to gather evidence, as collective.',
+      'The clues originate from quantum randomness. The interpretations originate from personal perception and training.',
+      'Together they create a unique stream of judgement, reflection, and creative expression preserved as a growing body of collaborative art representing the collective inquiry.',
+      'At its heart, Papolona asks this single question:',
       { heading: GUIDING_QUESTION },
       'Only your own experience can answer that.',
     ]}

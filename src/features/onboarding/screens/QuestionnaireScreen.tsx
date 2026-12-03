@@ -50,24 +50,28 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
   const isLastQuestion =
     questions.length > 0 && questionIndex === questions.length - 1;
 
-  // Served from cache when possible. A background refresh only updates the
-  // cache, so the questions never change while someone is answering them.
+  // Loaded once when the screen opens, so the questions never change while
+  // someone is answering them.
   const loadQuestionnaire = useCallback(
     async (force = false) => {
       setError('');
       try {
-        // Normally: cached questions at once, refreshed in the background when
-        // stale (the refresh only updates the cache, not this screen).
-        // Forced (retry, or the server has a newer version): wait for the network.
-        const data = force
-          ? await queryClient.fetchQuery({
-              ...questionnaireQuery,
-              staleTime: 0,
-            })
-          : await queryClient.ensureQueryData({
-              ...questionnaireQuery,
-              revalidateIfStale: true,
-            });
+        // Normally: the saved copy if it is fresh, else the server's, so a
+        // change to the wording shows the next time someone starts. Offline,
+        // a stale saved copy still serves.
+        // Forced (retry, or the server has a newer version): always the server's.
+        const data = await queryClient
+          .fetchQuery({
+            ...questionnaireQuery,
+            ...(force && { staleTime: 0 }),
+          })
+          .catch(fetchError => {
+            const saved = force
+              ? undefined
+              : queryClient.getQueryData(questionnaireQuery.queryKey);
+            if (!saved) throw fetchError;
+            return saved;
+          });
         await clearQuestionnaireSubmissionId().catch(() => undefined);
         setQuestionnaire(data);
         setQuestionIndex(0);
@@ -428,8 +432,8 @@ const styles = StyleSheet.create({
   },
   questionContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    // Pushes the question down so more of the butterfly shows above it.
+    // Every question starts at the same height, whatever its length: a long one scrolls.
+    // The padding pushes it down so more of the butterfly shows above it.
     paddingTop: '30%',
     // As tall as the EdgeFade, so the last option clears the fade once scrolled to the end.
     paddingBottom: 64,
@@ -450,13 +454,14 @@ const styles = StyleSheet.create({
     fontFamily: TITLE_FONT,
     fontSize: 32,
     lineHeight: 38,
-    letterSpacing: 1,
+    letterSpacing: 2,
     textAlign: 'center',
+    textTransform: 'uppercase',
   },
   prompt: {
-    marginTop: 8,
+    marginTop: 18,
     marginBottom: 18,
-    textAlign: 'center',
+    textAlign: 'left',
     // Brighter than the body text, so the light weight still reads with presence.
     color: '#FFF4DA',
     fontFamily: THIN_TEXT_FONT,
@@ -487,7 +492,7 @@ const styles = StyleSheet.create({
   retryText: { color: COLORS.paleGold, fontSize: 13 },
   hint: {
     marginTop: -10,
-    textAlign: 'center',
+    textAlign: 'left',
     marginBottom: 18,
     color: COLORS.muted,
     fontSize: 12,

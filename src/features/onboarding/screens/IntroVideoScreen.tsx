@@ -87,8 +87,7 @@ const IntroVideoScreen = ({ navigation, route }: Props) => {
 
         {!fullscreen && (
           <View style={styles.intro}>
-            <Text style={styles.eyebrow}>PAPOLONA INTRODUCES</Text>
-            <Text style={styles.title}>Meet Papolona</Text>
+            <Text style={styles.title}>Meet the Artist/Innovator</Text>
             <Text style={styles.body}>
               Mark Dolamore introduces the ideas behind Papolona. Turn your
               sound on.
@@ -209,14 +208,7 @@ const styles = StyleSheet.create({
   },
   intro: {
     marginTop: 'auto',
-    marginBottom: 22,
-  },
-  eyebrow: {
-    marginBottom: 12,
-    color: COLORS.gold,
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 2,
+    marginBottom: 34,
   },
   title: {
     color: COLORS.paleGold,
@@ -226,7 +218,7 @@ const styles = StyleSheet.create({
     lineHeight: 39,
   },
   body: {
-    marginTop: 12,
+    marginTop: 22,
     color: '#D3D7C8',
     fontSize: 14,
     lineHeight: 21,
