@@ -15,7 +15,6 @@ import * as Notifications from 'expo-notifications';
 // Component import
 import { RootNavigator } from '@/navigation';
 import { pruneShareVideos } from '@/features/share/video/shareVideo';
-import ShareVideoLab from '@/features/share/screen/ShareVideoLab';
 import {
   CACHE_BUSTER,
   PERSIST_MAX_AGE,
@@ -43,9 +42,6 @@ const SPLASH_ART_FADE_IN_MS = 350;
 // Clue strings are set in Doto, a dot matrix face, for their quantum origin (see CLUE_FONT); screen titles such
 // as "Question 1" in Montserrat Alternates (see TITLE_FONT), and the question beneath in Josefin
 // Sans (see THIN_TEXT_FONT).
-// Development only: EXPO_PUBLIC_SHARE_VIDEO_LAB=1 opens the share video lab instead of the app.
-const SHARE_VIDEO_LAB = __DEV__ && process.env.EXPO_PUBLIC_SHARE_VIDEO_LAB === '1';
-
 const FONTS = {
   Doto: require('./assets/fonts/Doto-ExtraBold.ttf'),
   JosefinSansLight: require('./assets/fonts/JosefinSans-Light.ttf'),
@@ -123,14 +119,10 @@ function App() {
           barStyle={showSplash || isDarkMode ? 'light-content' : 'dark-content'}
           hidden={showSplash}
         />
-        {SHARE_VIDEO_LAB ? (
-          <ShareVideoLab />
-        ) : (
-          <NavigationContainer theme={navigationTheme}>
-            <RootNavigator />
-          </NavigationContainer>
-        )}
-        {showSplash && !SHARE_VIDEO_LAB && (
+        <NavigationContainer theme={navigationTheme}>
+          <RootNavigator />
+        </NavigationContainer>
+        {showSplash && (
           <Animated.View
             accessible
             accessibilityLabel="Papolona"
