@@ -38,7 +38,36 @@
       {
         "color": "#D9C77E"
       }
-    ]
+    ],
+    "expo-sharing",
+    [
+      "expo-media-library",
+      {
+        "photosPermission": "Papolona saves your butterfly videos to your photos.",
+        "savePhotosPermission": "Papolona saves your butterfly videos to your photos.",
+        "isAccessMediaLocationEnabled": false
+      }
+    ],
+    [
+      "react-native-share",
+      {
+        "ios": [
+          "instagram",
+          "whatsapp",
+          "twitter",
+          "fb",
+          "tiktok"
+        ],
+        "android": [
+          "com.instagram.android",
+          "com.whatsapp",
+          "com.twitter.android",
+          "com.facebook.katana",
+          "com.zhiliaoapp.musically"
+        ]
+      }
+    ],
+    "expo-build-properties"
   ],
   "android": {
     "package": "com.anonymous.Papolona",

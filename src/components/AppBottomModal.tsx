@@ -140,8 +140,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(7, 13, 10, 0.66)',
   },
 
+  // Shrinks to fit the sheet's maxHeight, so content taller than that scrolls rather than being cut off.
   content: {
     flexGrow: 0,
+    flexShrink: 1,
   },
 
   handle: {

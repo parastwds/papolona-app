@@ -24,6 +24,7 @@ import EmblemSet, { EmblemSetViewer } from '../component/EmblemSet';
 
 import AppBottomModal from '@/components/AppBottomModal';
 import AppButton from '@/components/AppButton';
+import ShareNftButton from '@/features/share/component/ShareNftButton';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
@@ -769,6 +770,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
       <>
         <SubSection>
           {renderEmblem(series)}
+          <ShareNftButton series={series} />
           {renderFacts(series)}
         </SubSection>
         <SubSection bleed>{renderActions(series)}</SubSection>

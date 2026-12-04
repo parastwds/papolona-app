@@ -7,6 +7,7 @@ import AppButton from '@/components/AppButton';
 import { formatPrice, type Listing, type NftSeries } from '@/services/session';
 import { readingLevelOf, tierOf } from '@/features/series/artworks';
 import EmblemSet from '@/features/series/component/EmblemSet';
+import ShareNftButton from '@/features/share/component/ShareNftButton';
 import RarityMark from '@/features/series/component/RarityMark';
 import { font, hp } from '@/utils/responsive';
 
@@ -151,6 +152,8 @@ const NftDetailSheet = ({
           </View>
         ))}
       </View>
+
+      {detail.kind === 'own' ? <ShareNftButton series={series} /> : null}
 
       <AppButton
         title={detail.kind === 'sold' ? 'Open the sale' : 'Open the full page'}

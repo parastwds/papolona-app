@@ -49,8 +49,18 @@
 	<string>Allow $(PRODUCT_NAME) to access your camera</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Papolona uses your microphone to create voice journal entries.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Papolona saves your butterfly videos to your photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Papolona uses your photos to update your profile picture.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram</string>
+		<string>whatsapp</string>
+		<string>twitter</string>
+		<string>fb</string>
+		<string>tiktok</string>
+	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Papolona turns your speech into text for your voice journal.</string>
 	<key>RCTMetroPort</key>
