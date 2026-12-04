@@ -149,9 +149,9 @@ const OpeningLivingExperimentScreen = ({
     raised
     content={[
       'Papolona does not ask you to accept any doctrine or belief, instead, it invites you to participate in the ongoing experiment to gather evidence, as collective.',
-      'The clues originate from quantum randomness. The interpretations originate from personal perception and training.',
-      'Together they create a unique stream of judgement, reflection, and creative expression preserved as a growing body of collaborative art representing the collective inquiry.',
-      'At its heart, Papolona asks this single question:',
+      "The clues You'll be interpreting originate from quantum randomness. The interpretations originate from your thoughts.",
+      'Together they create a unique stream of judgement, reflection, and creative expression preserved as a growing body of collective inquiry and collaborative artwork.',
+      'At its heart, Papolona asks the single question:',
       { heading: GUIDING_QUESTION },
       'Only your own experience can answer that.',
     ]}
