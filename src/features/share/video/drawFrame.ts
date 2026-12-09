@@ -225,25 +225,22 @@ export const drawShareFrame = (
   'worklet';
   drawBackground(canvas, timeline, t);
 
-  const titleIn = easeOutCubic(
-    progress(t, TIMING.titleIn[0], TIMING.titleIn[1]),
-  );
-  const lift = (1 - titleIn) * 24;
+  // On screen from the first frame, which apps use as the cover.
   drawCentredText(
     canvas,
     timeline.title,
     assets.titleFont,
-    250 + lift,
+    250,
     timeline.tierColor,
-    titleIn,
+    1,
   );
   drawCentredText(
     canvas,
     timeline.subtitle,
     assets.subtitleFont,
-    330 + lift,
+    330,
     CREAM,
-    titleIn * 0.85,
+    0.85,
   );
 
   // The set: frame and butterflies, zooming in slowly once every butterfly has arrived.
@@ -258,14 +255,11 @@ export const drawShareFrame = (
   canvas.scale(zoom, zoom);
   canvas.translate(-timeline.center.x, -timeline.center.y);
 
-  const frameIn = easeOutCubic(
-    progress(t, TIMING.frameIn[0], TIMING.frameIn[1]),
-  );
-  if (frameIn > 0) {
+  {
     const { x, y, width, height } = timeline.frame;
     const rrect = Skia.RRectXY(Skia.XYWHRect(x, y, width, height), 28, 28);
-    canvas.drawRRect(rrect, paintOf('#000000', 0.85 * frameIn));
-    const stroke = paintOf(GOLD_FRAME, frameIn);
+    canvas.drawRRect(rrect, paintOf('#000000', 0.85));
+    const stroke = paintOf(GOLD_FRAME, 1);
     stroke.setStyle(PaintStyle.Stroke);
     stroke.setStrokeWidth(4);
     canvas.drawRRect(rrect, stroke);
@@ -303,7 +297,7 @@ export const drawShareFrame = (
     VIDEO.height - 90 - markHeight,
     markWidth,
     markHeight,
-    0.75 * titleIn,
+    0.75,
   );
 
   drawEndCard(

@@ -124,7 +124,7 @@ const HelpInformation = () => {
           </Text>
           <Text style={subText.body}>
             Each completed emblem is private until you make it public with the
-            switch on its page: it then joins the collective artwork, a public
+            switch on its page: it then joins To the moon and back, a public
             wall of members' emblems in Discover. It's free, and the meanings of
             its readings become visible to anyone who opens it. You can make it
             private again at any time. An NFT you put up for sale is always

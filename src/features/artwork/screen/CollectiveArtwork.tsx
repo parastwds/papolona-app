@@ -1,175 +1,443 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
+  ImageBackground,
+  ListRenderItemInfo,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
+  StatusBar,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronsDown,
+  ChevronsUp,
+  ChevronUp,
+} from 'lucide-react-native';
 
-import TabBackground from '@/components/TabBackground';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
 import { useWall } from '@/services/queries';
 import type { WallTile } from '@/services/session';
+import { tierOf } from '@/features/series/artworks';
+import EmblemSet from '@/features/series/component/EmblemSet';
 import { font, hp, wp } from '@/utils/responsive';
-import ScreenHeader, { GOLD } from '../component/ScreenHeader';
-import WallGrid, { WallEmpty, WallIntro } from '../component/WallGrid';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+import BackdropFade, { type BackdropDim } from '../component/BackdropFade';
+import {
+  MOON_KM,
+  MoonDistance,
+  MoonTrack,
+  ROUND_TRIP_KM,
+} from '../component/MoonJourney';
+import { WallEmpty } from '../component/WallGrid';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CollectiveArtwork'>;
 
-// Zoom steps: emblems across. Fewer is closer in; from 4 they show without captions.
-const ZOOM_COLUMNS = [2, 3, 4, 6];
-const DEFAULT_ZOOM = 1;
+// The moon above, the city below, and the dark between them for the artwork.
+const BACKGROUND = require('@assets/moon_and_back_bg.webp');
+const GOLD = '#E8D58A';
 const CREAM = '#F1EEE0';
 const MUTED = '#B4B8AB';
+// The emblems' column: this share of the screen's width, leaving room at the side for the loop.
+const COLUMN_SHARE = 0.6;
+// The moon fills this share of the screen's height, from the top (the picture scales with the height).
+const MOON_SHARE = 0.185;
+// The city's skyline fills this share of the screen's height, from the bottom.
+const CITY_SHARE = 0.155;
+// The header and the distance line, which sit over the moon.
+const HEADER_HEIGHT = 56 + 28;
+// The bar of controls, which floats over the city.
+const BAR_HEIGHT = 56;
+// The picture is dimmed by a fifth below the moon; the moon keeps its full glow.
+const DIM: BackdropDim = { from: 0.13, to: 0.25, opacity: 0.2 };
+// How much of the artwork's top and bottom dissolves into the picture.
+// Whole points, like the area's own edges, so the strips meet them exactly.
+const TOP_FADE = Math.round(hp(56));
+const BOTTOM_FADE = Math.round(hp(90));
+// How long the dot rests at 770,000 km, home again, before the journey starts over at 0.
+const HOME_HOLD_MS = 1400;
+
+const monthOf = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleDateString('en-GB', {
+        month: 'long',
+        year: 'numeric',
+      })
+    : null;
 
 /** A round control in the bar under the artwork. */
 const Control = ({
   label,
-  disabled,
   onPress,
   children,
 }: {
   label: string;
-  disabled?: boolean;
   onPress: () => void;
   children: React.ReactNode;
 }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
-    accessibilityState={{ disabled }}
-    disabled={disabled}
     onPress={onPress}
     hitSlop={8}
-    style={({ pressed }) => [
-      styles.control,
-      disabled && styles.disabled,
-      pressed && styles.pressed,
-    ]}
+    style={({ pressed }) => [styles.control, pressed && styles.pressed]}
   >
     {children}
   </Pressable>
 );
 
 /**
- * Papolona, the collaborative artwork: every emblem members have put up for
- * sale, as one ever-growing column, newest first. Zoom in and out (emblems
- * across) and page up and down with the bar at the bottom. Tap any thumbnail to
- * open its readings and the member who completed them.
+ * To the moon and back: the collaborative artwork. Every emblem set members have made public, in one
+ * column that opens at the top, under the moon, on the newest, and runs down to the city and the
+ * first one published (the launch).
+ *
+ * Scrolling is the journey. Down through the whole artwork is the way out, 0 to 385,000 km: the dot
+ * goes down one side of the loop. Scrolling back up is the way home, on to 770,000 km: the dot climbs
+ * the other side, and at the top it is back where it started, at 0. Tap a set to open it.
  */
 const CollectiveArtwork = ({ navigation }: Props) => {
   const wall = useWall();
-  const tiles = useMemo(
-    () => wall.data?.pages.flatMap(p => p.tiles) ?? [],
-    [wall.data],
+  const { tiles, total } = useMemo(() => {
+    const pages = wall.data?.pages ?? [];
+    const seen = new Set<string>();
+    const all = pages
+      .flatMap(p => p.tiles)
+      .filter(t => (seen.has(t.id) ? false : (seen.add(t.id), true)));
+    return {
+      tiles: all,
+      total: Math.max(all.length, pages[pages.length - 1]?.total ?? 0),
+    };
+  }, [wall.data]);
+
+  // Going down is going back in time: the month is shown above the first set of each earlier month.
+  const months = useMemo(() => {
+    const labels = new Map<string, string>();
+    let previous = monthOf(tiles[0]?.publishedAt ?? null);
+    for (const tile of tiles.slice(1)) {
+      const month = monthOf(tile.publishedAt);
+      if (month && month !== previous) labels.set(tile.id, month);
+      previous = month ?? previous;
+    }
+    return labels;
+  }, [tiles]);
+  // The first set ever published: the last one, once every page is loaded.
+  const launch = monthOf(tiles[tiles.length - 1]?.publishedAt ?? null);
+
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // The artwork starts under the moon, so its emblems dissolve into the dark at the moon's edge.
+  const moonGap = Math.round(
+    Math.max(0, height * MOON_SHARE - insets.top - HEADER_HEIGHT),
   );
-  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
-  const columns = ZOOM_COLUMNS[zoom];
+  const columnWidth = Math.round(width * COLUMN_SHARE);
   const listRef = useRef<FlatList<WallTile>>(null);
   const offset = useRef(0);
-  const { height } = useWindowDimensions();
+  // The furthest the loaded part of the list scrolls: its bottom.
+  const endOffset = useRef(0);
+
+  // Kilometres travelled, 0 to 770,000: moves the dot and the distance line.
+  const distance = useRef(new Animated.Value(0)).current;
+  const journey = useRef({
+    // 'out' on the way down the artwork, 'back' on the way home to the top.
+    phase: 'out' as 'out' | 'back',
+    // How far down the artwork the user is, 0 (the top) to 1 (the launch, at the bottom).
+    progress: 0,
+    // Home again: the dot rests at 770,000 km until this timer starts the journey over.
+    home: undefined as ReturnType<typeof setTimeout> | undefined,
+  }).current;
+  useEffect(() => () => clearTimeout(journey.home), [journey]);
+
+  // What is known of the whole artwork while only some of its pages are loaded.
+  const known = useRef({ loaded: 0, total: 0, complete: false });
+  known.current = {
+    loaded: tiles.length,
+    total,
+    complete: !wall.hasNextPage,
+  };
+
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } =
+        event.nativeEvent;
+      offset.current = contentOffset.y;
+      endOffset.current = Math.max(
+        0,
+        contentSize.height - layoutMeasurement.height,
+      );
+      const { loaded, total: all, complete } = known.current;
+      // The column's full height, estimated from the part loaded so far.
+      const fullHeight =
+        contentSize.height * (loaded > 0 ? Math.max(1, all / loaded) : 1);
+      const range = fullHeight - layoutMeasurement.height;
+      let progress =
+        range > 1 ? Math.min(1, Math.max(0, contentOffset.y / range)) : 0;
+      // The far end is only reached once every emblem has been seen.
+      if (!complete) progress = Math.min(progress, 0.98);
+      journey.progress = progress;
+
+      const atFarEnd = complete && progress >= 0.999;
+      const atHome = progress <= 0.001;
+      if (journey.home && !atHome) {
+        clearTimeout(journey.home);
+        journey.home = undefined;
+      }
+      if (journey.phase === 'out') {
+        if (atFarEnd) journey.phase = 'back';
+        if (!journey.home) distance.setValue(progress * MOON_KM);
+      } else if (atHome) {
+        // To the moon and back: 770,000 km, then the journey starts again from 0.
+        journey.phase = 'out';
+        distance.setValue(ROUND_TRIP_KM);
+        journey.home = setTimeout(() => {
+          journey.home = undefined;
+          distance.setValue(journey.progress * MOON_KM);
+        }, HOME_HOLD_MS);
+      } else {
+        distance.setValue(MOON_KM + (1 - progress) * MOON_KM);
+      }
+    },
+    [distance, journey],
+  );
 
   const open = useCallback(
     (tile: WallTile) => navigation.navigate(SCREENS.wallTile, { id: tile.id }),
     [navigation],
   );
 
-  // About two thirds of the screen per press, so a row stays in view for context.
   const page = (direction: 1 | -1) =>
     listRef.current?.scrollToOffset({
-      offset: Math.max(0, offset.current + direction * height * 0.6),
+      offset: Math.max(0, offset.current + direction * height * 0.5),
       animated: true,
     });
+
+  const renderItem = useCallback(
+    ({ item }: ListRenderItemInfo<WallTile>) => {
+      const maker = (item.creator ?? item.owner).name;
+      const month = months.get(item.id);
+      return (
+        <View style={styles.item}>
+          {/* Above the first set of each earlier month, on the way down. */}
+          {month ? <Text style={styles.month}>{month}</Text> : null}
+          <Pressable
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`${tierOf(item).label} by ${maker}${
+              item.convertedAt ? ', NFT' : ''
+            }${item.reference ? `, reference ${item.reference}` : ''}. Open.`}
+            onPress={() => open(item)}
+            style={({ pressed }) => [
+              styles.frame,
+              { width: columnWidth },
+              item.convertedAt && styles.frameNft,
+              pressed && styles.pressed,
+            ]}
+          >
+            <EmblemSet
+              artworkKey={item.artworkKey}
+              length={item.length}
+              framed={false}
+            />
+          </Pressable>
+        </View>
+      );
+    },
+    [columnWidth, months, open],
+  );
+
+  // Where the artwork's area sits on the screen, for the fades at its edges.
+  const [body, setBody] = useState({ y: 0, height: 0 });
 
   const renderBody = () => {
     if (wall.isPending)
       return <ActivityIndicator color={GOLD} style={styles.center} />;
     if (wall.isError) {
       return (
-        <WallEmpty
-          text={getErrorMessage(
-            wall.error,
-            'Could not load the collaborative artwork.',
-          )}
-        />
+        <View style={styles.message}>
+          <WallEmpty
+            text={getErrorMessage(
+              wall.error,
+              'Could not load To the moon and back.',
+            )}
+          />
+        </View>
+      );
+    }
+    if (tiles.length === 0) {
+      return (
+        <View style={styles.message}>
+          <WallEmpty text="Nothing here yet. Emblems members make public, and NFTs put up for sale, join To the moon and back." />
+        </View>
       );
     }
     return (
-      <WallGrid
-        tiles={tiles}
-        onOpen={open}
-        columns={columns}
-        listRef={listRef}
-        onScroll={y => {
-          offset.current = y;
-        }}
-        onEndReached={() => {
-          if (wall.hasNextPage && !wall.isFetchingNextPage)
-            wall.fetchNextPage();
-        }}
-        loadingMore={wall.isFetchingNextPage}
-        header={
-          <WallIntro
-            labels={['TAP FOR DETAILS']}
-            text="Each emblem represents a Papolona series level reading. NFTs are framed in gold; each papolona carries its reference number."
-          />
-        }
-        empty={
-          <WallEmpty text="Nothing here yet. Emblems members make public, and NFTs put up for sale, join the collaborative artwork." />
-        }
-      />
+      <>
+        <FlatList
+          ref={listRef}
+          data={tiles}
+          keyExtractor={item => item.id}
+          renderItem={renderItem}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: BOTTOM_FADE },
+          ]}
+          onScroll={onScroll}
+          // The last scroll event can stop short of where the list comes to rest.
+          onMomentumScrollEnd={onScroll}
+          onScrollEndDrag={onScroll}
+          scrollEventThrottle={16}
+          onEndReached={() => {
+            if (wall.hasNextPage && !wall.isFetchingNextPage)
+              wall.fetchNextPage();
+          }}
+          onEndReachedThreshold={0.8}
+          showsVerticalScrollIndicator={false}
+          // At the bottom: more on the way, or the launch, the far end of the journey.
+          ListFooterComponent={
+            wall.hasNextPage ? (
+              <ActivityIndicator color={GOLD} style={styles.loading} />
+            ) : (
+              <View style={styles.launch}>
+                <Text style={styles.launchLabel}>LAUNCH</Text>
+                {launch ? (
+                  <Text style={styles.launchDate}>{launch}</Text>
+                ) : null}
+                <Text style={styles.launchHint}>
+                  Scroll back up to come home
+                </Text>
+              </View>
+            )
+          }
+        />
+        {/* The artwork never covers the moon or the city: it dissolves into the dark before each. */}
+        <BackdropFade
+          source={BACKGROUND}
+          dim={DIM}
+          edge="top"
+          screenY={body.y}
+          height={TOP_FADE}
+        />
+        <BackdropFade
+          source={BACKGROUND}
+          dim={DIM}
+          edge="bottom"
+          screenY={body.y + body.height - BOTTOM_FADE}
+          height={BOTTOM_FADE}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.trackSide,
+            {
+              width: (width - columnWidth) / 2,
+              bottom: hp(4),
+            },
+          ]}
+        >
+          <MoonTrack distance={distance} />
+        </View>
+      </>
     );
   };
 
   return (
-    <TabBackground deep>
-      {/* TabBackground keeps clear of the top; this keeps clear of the bottom. */}
-      <SafeAreaView style={styles.flex} edges={['bottom']}>
-        <ScreenHeader
-          title="The complete artwork so far"
-          onBack={() => navigation.goBack()}
-        />
-        <View style={styles.flex}>{renderBody()}</View>
+    <ImageBackground
+      source={BACKGROUND}
+      resizeMode="cover"
+      style={styles.background}
+    >
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle="light-content"
+      />
+      <Svg pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="moonDim" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={DIM.from} stopColor="#000" stopOpacity={0} />
+            <Stop offset={DIM.to} stopColor="#000" stopOpacity={DIM.opacity} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#moonDim)" />
+      </Svg>
+      <SafeAreaView style={styles.flex} edges={['top']}>
+        <View style={styles.header}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={() => navigation.goBack()}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          >
+            <ArrowLeft size={22} color={CREAM} strokeWidth={1.7} />
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.title} numberOfLines={1}>
+            To the moon and back
+          </Text>
+        </View>
+        <View style={styles.distance}>
+          <MoonDistance distance={distance} />
+        </View>
+
+        <View
+          onLayout={event =>
+            setBody({
+              y: event.nativeEvent.layout.y,
+              height: event.nativeEvent.layout.height,
+            })
+          }
+          style={[
+            styles.body,
+            { marginTop: moonGap, marginBottom: Math.round(height * CITY_SHARE) },
+          ]}
+        >
+          {renderBody()}
+        </View>
 
         {tiles.length > 0 ? (
-          <View style={styles.bar}>
+          <View style={[styles.bar, { bottom: insets.bottom }]}>
+            <Control
+              label="Jump to the launch, at the bottom"
+              onPress={() =>
+                // Not scrollToEnd: that stops short of the list's own padding.
+                listRef.current?.scrollToOffset({
+                  offset: endOffset.current || height * 4,
+                  animated: true,
+                })
+              }
+            >
+              <ChevronsDown size={20} color={CREAM} strokeWidth={1.8} />
+            </Control>
+            <Control label="Scroll down" onPress={() => page(1)}>
+              <ChevronDown size={20} color={CREAM} strokeWidth={1.8} />
+            </Control>
             <Control label="Scroll up" onPress={() => page(-1)}>
               <ChevronUp size={20} color={CREAM} strokeWidth={1.8} />
             </Control>
-            <View style={styles.zoom}>
-              <Control
-                label="Zoom out"
-                disabled={zoom === ZOOM_COLUMNS.length - 1}
-                onPress={() =>
-                  setZoom(z => Math.min(z + 1, ZOOM_COLUMNS.length - 1))
-                }
-              >
-                <Minus size={18} color={CREAM} strokeWidth={1.8} />
-              </Control>
-              <Text style={styles.zoomText}>Zoom</Text>
-              <Control
-                label="Zoom in"
-                disabled={zoom === 0}
-                onPress={() => setZoom(z => Math.max(z - 1, 0))}
-              >
-                <Plus size={18} color={CREAM} strokeWidth={1.8} />
-              </Control>
-            </View>
-            <Control label="Scroll down" onPress={() => page(1)}>
-              <ChevronDown size={20} color={CREAM} strokeWidth={1.8} />
+            <Control
+              label="Jump to the top"
+              onPress={() =>
+                listRef.current?.scrollToOffset({ offset: 0, animated: true })
+              }
+            >
+              <ChevronsUp size={20} color={CREAM} strokeWidth={1.8} />
             </Control>
           </View>
         ) : null}
       </SafeAreaView>
-    </TabBackground>
+    </ImageBackground>
   );
 };
 
@@ -177,29 +445,100 @@ export default CollectiveArtwork;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  body: { flex: 1, overflow: 'hidden' },
+  background: { flex: 1, backgroundColor: '#020503' },
   center: { marginTop: hp(40) },
-  // The controls under the artwork: page up, zoom, page down.
+  message: { paddingHorizontal: wp(20) },
+  header: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: wp(4),
+    // The arrow's 48 touch area overhangs the gutter, so the arrow itself sits on it.
+    paddingLeft: wp(20) - 13,
+    paddingRight: wp(20),
+  },
+  back: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    flex: 1,
+    color: CREAM,
+    fontFamily: 'serif',
+    fontSize: font(24),
+    textShadowColor: 'rgba(0, 0, 0, 0.9)',
+    textShadowRadius: 6,
+  },
+  distance: { height: 28, paddingHorizontal: wp(20) },
+  content: { paddingTop: hp(44), gap: hp(14) },
+  loading: { marginVertical: hp(20) },
+  item: { alignItems: 'center', gap: hp(10) },
+  // Fine and dim, as the client asked; an NFT's is gold.
+  frame: {
+    overflow: 'hidden',
+    padding: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(232, 213, 138, 0.35)',
+    borderRadius: 14,
+    backgroundColor: '#000',
+  },
+  frameNft: { borderWidth: 1, borderColor: 'rgba(217, 199, 126, 0.8)' },
+  month: {
+    color: MUTED,
+    fontSize: font(11),
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  launch: {
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 2,
+    marginTop: hp(4),
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(161, 190, 232, 0.5)',
+    borderRadius: 14,
+    backgroundColor: 'rgba(2, 6, 4, 0.7)',
+  },
+  launchLabel: {
+    color: GOLD,
+    fontSize: font(11),
+    fontWeight: '700',
+    letterSpacing: 1.4,
+  },
+  launchDate: { color: CREAM, fontSize: font(14) },
+  launchHint: { color: MUTED, fontSize: font(11) },
+  // The margin to the right of the emblems' column, where the loop stands.
+  trackSide: {
+    position: 'absolute',
+    top: hp(4),
+    right: 0,
+    alignItems: 'center',
+  },
+  // Page down and up, and jumps to either end; clear, so the city shows through.
   bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: wp(20),
-    paddingVertical: hp(10),
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(161, 190, 148, 0.2)',
-    backgroundColor: 'rgba(4, 10, 7, 0.85)',
   },
-  zoom: { flexDirection: 'row', alignItems: 'center', gap: wp(12) },
-  zoomText: { color: MUTED, fontSize: font(13) },
   control: {
     width: 40,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(232, 213, 138, 0.35)',
+    borderColor: 'rgba(232, 213, 138, 0.45)',
     borderRadius: 20,
+    backgroundColor: 'rgba(2, 6, 4, 0.7)',
   },
-  disabled: { opacity: 0.35 },
   pressed: { opacity: 0.7 },
 });

@@ -1206,7 +1206,12 @@ export type WallTile = NftSeries & {
   creator?: { id: string; name: string };
 };
 
-export type WallPage = { tiles: WallTile[]; nextBefore: string | null };
+export type WallPage = {
+  tiles: WallTile[];
+  nextBefore: string | null;
+  // How many tiles the whole artwork has.
+  total?: number;
+};
 
 /** A page of the collective artwork, newest first. */
 export function fetchWall(before?: string) {

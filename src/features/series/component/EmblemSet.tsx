@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  GestureResponderEvent,
   Modal,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -140,7 +143,20 @@ export default EmblemSet;
 // The grey of a failed reading's butterfly silhouette.
 const FAILED_GREY = '#8A8F86';
 
-/** A set of emblems full screen, on black, to see each butterfly closely. */
+// The emblem images are small; past 200% of the full-screen set their softness shows (the
+// client's limit). A double-tap goes straight to it, and a second one back out.
+const VIEWER_MAX_ZOOM = 2;
+const DOUBLE_TAP_MS = 280;
+
+const touchDistance = (event: GestureResponderEvent) => {
+  const [a, b] = event.nativeEvent.touches;
+  return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+};
+
+/**
+ * A set of emblems full screen, on black, to see each butterfly closely: pinch or double-tap to
+ * zoom (up to 200%), drag to look around; the set can't be dragged off screen.
+ */
 export const EmblemSetViewer = ({
   artworkKey,
   length,
@@ -162,6 +178,115 @@ export const EmblemSetViewer = ({
     width - wp(24),
     (height * 0.75 * cols) / rows / widthShare,
   );
+
+  const zoom = useRef(new Animated.Value(1)).current;
+  const panX = useRef(new Animated.Value(0)).current;
+  const panY = useRef(new Animated.Value(0)).current;
+  // The set's drawn size, for how far it may be dragged when zoomed.
+  const setSize = useRef({ width: setWidth, height: setWidth });
+
+  const responder = useMemo(() => {
+    const state = {
+      zoom: 1,
+      x: 0,
+      y: 0,
+      startZoom: 1,
+      startX: 0,
+      startY: 0,
+      startDistance: 0,
+      pinching: false,
+      lastTap: 0,
+    };
+    // How far the zoomed set may move before its edge would pass the screen's edge.
+    const clamp = (
+      value: number,
+      size: number,
+      viewport: number,
+      z: number,
+    ) => {
+      const max = Math.max(0, (size * z - viewport) / 2);
+      return Math.min(max, Math.max(-max, value));
+    };
+    const clampX = (x: number, z: number) =>
+      clamp(x, setSize.current.width, width, z);
+    const clampY = (y: number, z: number) =>
+      clamp(y, setSize.current.height, height, z);
+
+    const settle = (toZoom: number, toX: number, toY: number) => {
+      state.zoom = toZoom;
+      state.x = clampX(toX, toZoom);
+      state.y = clampY(toY, toZoom);
+      Animated.parallel(
+        (
+          [
+            [zoom, state.zoom],
+            [panX, state.x],
+            [panY, state.y],
+          ] as const
+        ).map(([value, toValue]) =>
+          Animated.spring(value, {
+            toValue,
+            friction: 7,
+            useNativeDriver: false,
+          }),
+        ),
+      ).start();
+    };
+
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        state.startZoom = state.zoom;
+        state.startX = state.x;
+        state.startY = state.y;
+        state.pinching = false;
+      },
+      onPanResponderMove: (event, gesture) => {
+        if (event.nativeEvent.touches.length >= 2) {
+          if (!state.pinching) {
+            state.pinching = true;
+            state.startDistance = touchDistance(event);
+            state.startZoom = state.zoom;
+          }
+          const next = Math.min(
+            VIEWER_MAX_ZOOM,
+            Math.max(
+              0.8,
+              (state.startZoom * touchDistance(event)) / state.startDistance,
+            ),
+          );
+          state.zoom = next;
+          zoom.setValue(next);
+        } else if (!state.pinching && state.zoom > 1) {
+          state.x = clampX(state.startX + gesture.dx, state.zoom);
+          state.y = clampY(state.startY + gesture.dy, state.zoom);
+          panX.setValue(state.x);
+          panY.setValue(state.y);
+        }
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        const isTap =
+          !state.pinching &&
+          Math.abs(gesture.dx) < 6 &&
+          Math.abs(gesture.dy) < 6;
+        if (isTap) {
+          const now = Date.now();
+          if (now - state.lastTap < DOUBLE_TAP_MS) {
+            state.lastTap = 0;
+            if (state.zoom > 1.05) settle(1, 0, 0);
+            else settle(VIEWER_MAX_ZOOM, 0, 0);
+            return;
+          }
+          state.lastTap = now;
+        }
+        if (state.zoom < 1.05) settle(1, 0, 0);
+        else settle(state.zoom, state.x, state.y);
+      },
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, [zoom, panX, panY, width, height]);
+
   return (
     <Modal
       visible
@@ -170,26 +295,54 @@ export const EmblemSetViewer = ({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.viewer}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={onClose}
-          hitSlop={10}
-          style={styles.close}
+      <View style={styles.viewer} {...responder.panHandlers}>
+        <Animated.View
+          onLayout={event => {
+            setSize.current = {
+              width: event.nativeEvent.layout.width,
+              height: event.nativeEvent.layout.height,
+            };
+          }}
+          style={{
+            width: setWidth,
+            transform: [
+              { translateX: panX },
+              { translateY: panY },
+              { scale: zoom },
+            ],
+          }}
         >
-          <X size={26} color="#F1EEE0" strokeWidth={1.8} />
-        </Pressable>
-        <View style={{ width: setWidth }}>
           <EmblemSet
             artworkKey={artworkKey}
             length={length}
             revealedTiles={revealedTiles}
             framed={false}
           />
-        </View>
-        <Text style={styles.viewerLabel}>{label}</Text>
+        </Animated.View>
+        {/* Under the set, fading out as it is zoomed (the set grows over it). */}
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            opacity: zoom.interpolate({
+              inputRange: [1, 1.15],
+              outputRange: [1, 0],
+              extrapolate: 'clamp',
+            }),
+          }}
+        >
+          <Text style={styles.viewerLabel}>{label}</Text>
+          <Text style={styles.viewerHint}>Pinch or double-tap to zoom</Text>
+        </Animated.View>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+        onPress={onClose}
+        hitSlop={10}
+        style={styles.close}
+      >
+        <X size={26} color="#F1EEE0" strokeWidth={1.8} />
+      </Pressable>
     </Modal>
   );
 };
@@ -232,6 +385,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     backgroundColor: '#000',
   },
   close: { position: 'absolute', top: hp(48), right: wp(20), padding: 6 },
@@ -241,6 +395,12 @@ const styles = StyleSheet.create({
     color: '#F1EEE0',
     fontFamily: 'serif',
     fontSize: font(18),
+    textAlign: 'center',
+  },
+  viewerHint: {
+    marginTop: hp(8),
+    color: '#A8B09A',
+    fontSize: font(14),
     textAlign: 'center',
   },
 });

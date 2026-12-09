@@ -23,9 +23,10 @@ const EMBLEM_ASPECT_RATIO = 842 / 592;
 // Antenna cycle: an instant switch to the other frame, a hold, and back. No fade: while two
 // frames are both partly visible, both pairs of antennae show at once.
 
-// The source is about 1000 pixels across; beyond 4x it only gets softer.
-const MAX_ZOOM = 4;
-const DOUBLE_TAP_ZOOM = 2.5;
+// At most 200% of the emblem's full-screen size: the frames are 842 pixels across, and closer
+// than that their softness shows (the client's limit). A double-tap goes straight to it.
+const MAX_ZOOM = 2;
+const DOUBLE_TAP_ZOOM = 2;
 const DOUBLE_TAP_MS = 280;
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);

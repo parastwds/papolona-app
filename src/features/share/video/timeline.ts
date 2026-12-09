@@ -15,7 +15,7 @@ import {
  * Raise TEMPLATE_VERSION whenever the look or timing changes: cached videos carry the version in their
  * file name, so old ones are made again in the new style.
  */
-export const TEMPLATE_VERSION = 1;
+export const TEMPLATE_VERSION = 2;
 
 // Vertical, the shape Reels, Stories and TikTok expect.
 export const VIDEO = {
@@ -46,11 +46,9 @@ const STEP_BY_LENGTH: Record<number, number> = {
 };
 
 export const TIMING = {
-  // The title fades in over the first second; the gold frame follows.
-  titleIn: [0.2, 1.0],
-  frameIn: [0.4, 1.2],
-  // The first butterfly appears here.
-  revealStart: 1.4,
+  // The title, gold frame and wordmark are there from the first frame: apps use the first frame
+  // as the video's cover, so it must never be black. The first butterfly appears here.
+  revealStart: 0.6,
   // Each butterfly pops in over this long, then flutters for flutter seconds.
   pop: 0.45,
   flutter: 0.9,
