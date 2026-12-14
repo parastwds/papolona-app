@@ -15,7 +15,8 @@ export const PERSIST_MAX_AGE = 24 * HOUR;
 // Bump when a cached response shape changes; the whole persisted cache is then discarded.
 // v2: journal readings now carry `questions` instead of `keyPoints`.
 // v3: prices moved to Papolona pennies (cached listings and series carried dollars).
-export const CACHE_BUSTER = 'v3';
+// v4: the apprenticeship became Singles and Twins (cached progress carried days and readings).
+export const CACHE_BUSTER = 'v4';
 
 export const queryClient = new QueryClient({
   defaultOptions: {

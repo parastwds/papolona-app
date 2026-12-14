@@ -25,7 +25,7 @@ export type PushData = {
 };
 
 const CHANNELS: { id: PushCategory; name: string; description: string }[] = [
-  { id: 'readings', name: 'Readings', description: 'Your daily reading, the last hour of a reading and your reminders.' },
+  { id: 'readings', name: 'Readings', description: 'Your daily reading, the last 15 minutes of a reading and your reminders.' },
   { id: 'messages', name: 'Messages', description: 'Messages, message requests and requests to see your profile.' },
   { id: 'market', name: 'Marketplace', description: 'Offers, bids, auctions and sales.' },
   { id: 'membership', name: 'Membership', description: 'Staying active and your membership.' },

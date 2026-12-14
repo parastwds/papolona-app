@@ -3,13 +3,13 @@ import * as Notifications from 'expo-notifications';
 import type { Reading } from './session';
 
 /**
- * The "less than an hour left" warning for an open reading, scheduled on the phone itself: it fires at
- * the reading's deadline minus an hour even with the app closed, offline, and without push being set up
+ * The "15 minutes left" warning for an open reading, scheduled on the phone itself: it fires at
+ * the reading's deadline minus 15 minutes even with the app closed, offline, and without push being set up
  * on the server. One warning at a time, for the latest reading; it is cancelled once the reading is done
  * (passed, out of attempts or expired), when the user signs out, or when they turn readings off.
  */
 
-const WARN_BEFORE_MS = 60 * 60 * 1000;
+export const WARN_BEFORE_MS = 15 * 60 * 1000;
 const PREFIX = 'reading-warning-';
 
 const idFor = (readingId: string) => `${PREFIX}${readingId}`;
@@ -52,7 +52,7 @@ export async function syncReadingWarning(reading: Reading | null | undefined, en
   await Notifications.scheduleNotificationAsync({
     identifier: id,
     content: {
-      title: `Less than an hour left for ${reading.clue}`,
+      title: `15 minutes left for ${reading.clue}`,
       body: 'Complete your reading in the Journal before its time is up.',
       data: { screen: 'Journal', category: 'readings' },
       sound: 'default',

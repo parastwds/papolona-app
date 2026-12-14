@@ -59,7 +59,7 @@ const OpeningScreen = ({ navigation }: OpeningProps) => (
     eyebrow={null}
     title="Papolona"
     titleImage={require('../../../../assets/papolona_wordmark_gold.webp')}
-    tagline="A collaborative exploration of intuition"
+    tagline="Exloring Your Intuition"
     stars
     raised
     content={[
@@ -131,7 +131,7 @@ const OpeningEnigmaPrismScreen = ({ navigation }: OpeningEnigmaPrismProps) => (
     content={[
       'Papolona was created by systems artist Mark Dolamore, whose work draws on decades of research into synchronicity or meaningful coincidence.',
       'Through this work, Dolamore developed an artistic framework called The Enigma Prism. It reveals a deeper pattern of meaning and connection. Einstein, Pauli, and Jung referred to as Unus Mundus, the underlying unity between mind and reality.',
-      'Access to The Enigma Prism becomes available after Papolona’s 28-day onboarding period.',
+      'Access to The Enigma Prism becomes available after Papolona’s apprenticeship: 10 Single and 10 Twin readings, each approved for poetic coherence.',
       'As participants progress beyond, many report discovering unexpectedly relevant insights, thought-provoking connections, and a heightened awareness of what Dolamore describes as nature’s “Dark Beauty”.',
     ]}
     onBack={() => navigation.goBack()}
@@ -531,11 +531,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gold,
   },
   eyebrow: {
-    marginBottom: 12,
+    marginBottom: 14,
     color: COLORS.gold,
     fontSize: 10,
     fontWeight: '600',
     letterSpacing: 2,
+    textAlign: 'center',
   },
   // Sized for the gold wordmark (2000×668): its letters come out about as tall as the title text,
   // and the negative margins cancel the transparent space above and below them. Centred: the
@@ -568,15 +569,18 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     textAlign: 'center',
   },
+  // Centred and whitish, with air under it (the client's note); the text below stays left.
   title: {
-    color: COLORS.paleGold,
+    marginBottom: 10,
+    color: '#F6F1E1',
     fontFamily: 'serif',
     fontSize: 26,
     fontWeight: '400',
     lineHeight: 39,
+    textAlign: 'center',
   },
   body: {
-    marginTop: 16,
+    marginTop: 18,
     color: '#D3D7C8',
     fontSize: 14,
     lineHeight: 21,

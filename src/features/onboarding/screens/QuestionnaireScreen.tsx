@@ -433,8 +433,9 @@ const styles = StyleSheet.create({
   questionContent: {
     flexGrow: 1,
     // Every question starts at the same height, whatever its length: a long one scrolls.
-    // The padding pushes it down so more of the butterfly shows above it.
-    paddingTop: '30%',
+    // The padding puts the wordmark on the butterfly's lower wings, with the question below it
+    // (the client's layout); nothing is squeezed to fit one screen.
+    paddingTop: '52%',
     // As tall as the EdgeFade, so the last option clears the fade once scrolled to the end.
     paddingBottom: 64,
   },
@@ -458,10 +459,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     textTransform: 'uppercase',
   },
+  // Centred and whitish, with air above and below (the client's note); the options stay left.
   prompt: {
-    marginTop: 18,
-    marginBottom: 18,
-    textAlign: 'left',
+    marginTop: 30,
+    marginBottom: 28,
+    textAlign: 'center',
     // Brighter than the body text, so the light weight still reads with presence.
     color: '#FFF4DA',
     fontFamily: THIN_TEXT_FONT,
@@ -491,7 +493,7 @@ const styles = StyleSheet.create({
   },
   retryText: { color: COLORS.paleGold, fontSize: 13 },
   hint: {
-    marginTop: -10,
+    marginTop: -16,
     textAlign: 'left',
     marginBottom: 18,
     color: COLORS.muted,

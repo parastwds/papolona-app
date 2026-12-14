@@ -50,7 +50,7 @@ import EmblemTile, {
   useEmblemTileWidth,
 } from '@/features/series/component/EmblemTile';
 import RarityMark from '@/features/series/component/RarityMark';
-import { probationNext, probationShort } from '@/features/home/probation';
+import { probationCompact } from '@/features/home/probation';
 import { font, hp } from '@/utils/responsive';
 
 /** A section's name, with how many it holds beside it. */
@@ -112,11 +112,10 @@ const noteFor = (s: NftSeries) =>
  * - My NFT investments: the emblems the member converted into NFTs; then the
  *   NFTs bought on the marketplace and those sold, each in a row that scrolls
  *   sideways. Anyone can buy, so Bought shows before membership too.
- * At the foot: the wallet balance, topping it up, and donating.
  * Above them, where the member stands on active membership. The collective
  * artwork and the marketplace are on Discover. Practice series from before
  * singles and twins earned emblems never appear. Before
- * membership, a locked invitation. The series in progress lives in the
+ * membership, the apprentice's own Singles and Twins and a short invitation to join. The series in progress lives in the
  * Journal, where readings are made.
  */
 const CollectTab = () => {
@@ -194,7 +193,6 @@ const CollectTab = () => {
   // A Collector (not a Creative Investor): no readings, so no own emblems to show.
   const collectorOnly = membership.data?.canRead === false;
   const bought = nfts.filter(s => s.acquired);
-  const wallet = membership.data?.wallet;
 
   // Pull to refresh: the member's series.
   const queryClient = useQueryClient();
@@ -276,12 +274,8 @@ const CollectTab = () => {
         </Text>
         <Text style={styles.body}>
           {data.complete
-            ? 'Your apprenticeship is complete. Join the collective, free, to start a series: each reading the judge passes reveals one tile of your artwork.'
-            : `Finish your apprenticeship first (${probationShort(
-                data,
-              )}). ${probationNext(
-                data,
-              )} Then join the collective, free, to start collecting.`}
+            ? 'Apprenticeship complete. Join the collective, free.'
+            : `${probationCompact(data)}. Then join the collective, free.`}
         </Text>
         <AppButton
           title={data.complete ? 'Join the collective' : 'Open the journal'}
@@ -418,52 +412,6 @@ const CollectTab = () => {
     ) : null;
 
   // The user's pennies, buying more, and a gift to Papolona.
-  const renderFooter = () => (
-    <View style={styles.footer}>
-      {wallet ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Balance ${formatPrice({
-            amountCents: wallet.balanceCents,
-            currency: wallet.currency,
-          })}. Open your pennies.`}
-          onPress={() => navigation.navigate(SCREENS.wallet)}
-          style={({ pressed }) => [
-            styles.footerItem,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.footerLabel}>Your pennies</Text>
-          <Text style={styles.footerValue}>
-            {formatPrice({
-              amountCents: wallet.balanceCents,
-              currency: wallet.currency,
-            })}
-          </Text>
-        </Pressable>
-      ) : null}
-      {wallet ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => navigation.navigate(SCREENS.wallet)}
-          style={({ pressed }) => [
-            styles.footerItem,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.footerLink}>Buy pennies</Text>
-        </Pressable>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => navigation.navigate(SCREENS.donate)}
-        style={({ pressed }) => [styles.footerItem, pressed && styles.pressed]}
-      >
-        <Text style={styles.footerLink}>Donate</Text>
-      </Pressable>
-    </View>
-  );
-
   return (
     <TabBackground deep>
       <CustomHeader title="Gallery" txtStyle={styles.headerTitle} />
@@ -483,11 +431,14 @@ const CollectTab = () => {
       >
         {!isMember ? (
           <>
+            {/* An apprentice's Singles and Twins, submitted or not. */}
+            <SectionTitle title="My Papolona gallery" count={emblems.length} />
+            {renderGallery()}
+            <View style={styles.sectionGap} />
             {renderLocked()}
             {/* Bought on the marketplace before membership. */}
             {renderBought()}
             {renderBoughtArt()}
-            {renderFooter()}
           </>
         ) : (
           <>
@@ -546,7 +497,6 @@ const CollectTab = () => {
                 {renderRow(sold.map(soldTile))}
               </>
             ) : null}
-            {renderFooter()}
           </>
         )}
       </ScrollView>
@@ -623,21 +573,6 @@ const styles = StyleSheet.create({
   // Out to the screen's edges, so the row scrolls from edge to edge.
   row: { marginHorizontal: -EMBLEM_GUTTER },
   rowContent: { paddingHorizontal: EMBLEM_GUTTER, columnGap: EMBLEM_GAP },
-  footer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: hp(36),
-    paddingTop: hp(16),
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(161, 190, 148, 0.28)',
-  },
-  footerItem: { minHeight: 44, justifyContent: 'center' },
-  footerLabel: { color: MUTED, fontSize: font(12) },
-  footerValue: { color: CREAM, fontSize: font(16), fontWeight: '600' },
-  footerLink: { color: GOLD, fontSize: font(15), fontWeight: '600' },
   addArt: {
     alignItems: 'center',
     justifyContent: 'center',

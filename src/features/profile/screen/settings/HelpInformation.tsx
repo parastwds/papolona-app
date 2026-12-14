@@ -76,9 +76,8 @@ const Topic = ({
 const HelpInformation = () => {
   const navigation = useNavigation<Nav>();
   const probation = useProbation();
-  const days = probation.data?.daysRequired ?? 28;
-  const required = probation.data?.readingsRequired ?? 30;
-  const multiple = probation.data?.readingsStep ?? 3;
+  const singles = probation.data?.singlesRequired ?? 10;
+  const twins = probation.data?.twinsRequired ?? 10;
 
   return (
     <ProfileSubScreen title="Help & information">
@@ -94,13 +93,16 @@ const HelpInformation = () => {
         <RowDivider inset="gutter" />
         <Topic title="Apprenticeship & publishing">
           <Text style={subText.body}>
-            Every new account starts as an apprentice for {days} days. Each
-            interpretation the AI judge passes is one reading; there is no daily
-            limit. Your apprenticeship is complete once the {days} days are up
-            and you have passed at least {required} readings, in a multiple of{' '}
-            {multiple} ({required}, {required + multiple},{' '}
-            {required + 2 * multiple}…). Then you can join the collective, free,
-            and choose your membership.
+            Every new account starts as an apprentice. The apprenticeship is{' '}
+            {singles} Singles, then {twins} Twins, built in order: a Single is
+            one reading, a Twin two readings in a row, and every reading must be
+            approved by the AI judge for poetic coherence. Each clue you draw
+            goes into your next Single or Twin by itself. A reading that fails
+            fails its Single or Twin, and your next clue starts a new one;
+            reworking and resubmitting the reading successfully (twice at most,
+            within 2 hours of failing) restores it. There are no days to wait:
+            once your Singles and Twins are done you can join the collective,
+            free, and choose your membership.
           </Text>
           <Text style={subText.body}>
             Members may start a series of readings: Single (1) and Twin (2) for
@@ -124,7 +126,7 @@ const HelpInformation = () => {
           </Text>
           <Text style={subText.body}>
             Each completed emblem is private until you make it public with the
-            switch on its page: it then joins To the moon and back, a public
+            switch on its page: it then joins To The Moon And Back, a public
             wall of members' emblems in Discover. It's free, and the meanings of
             its readings become visible to anyone who opens it. You can make it
             private again at any time. An NFT you put up for sale is always

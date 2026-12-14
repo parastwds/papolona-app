@@ -1,21 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
+  Image,
   ImageStyle,
   StyleProp,
   StyleSheet,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 
-const FRAME_A = require('../../assets/onboarding_butterfly_bg.webp');
-const FRAME_B = require('../../assets/onboarding_butterfly_bg_2.webp');
+const BUTTERFLY = require('../../assets/onboarding_butterfly_bg.webp');
 
-// One cycle: switch to the second frame (antennae moved), hold, switch back, hold.
-const FADE_MS = 600;
-const HOLD_MS = 2900;
+// The butterfly is drawn this share of the screen's height above where the picture has it, so the
+// screens' Papolona wordmark falls on its lower wings (the client's layout). The picture is black
+// below the butterfly, like the strip this leaves at the bottom.
+const RAISE = 0.03;
 
 interface ButterflyBackgroundProps {
   style?: StyleProp<ViewStyle>;
@@ -24,63 +23,29 @@ interface ButterflyBackgroundProps {
 }
 
 /**
- * The onboarding and auth background: two frames of the butterfly that swap, so its antennae
- * seem to twitch. A drop-in for <ImageBackground source={butterfly} resizeMode="cover">.
- * Stays on the first frame when the user has asked the system to reduce motion.
+ * The onboarding and auth background: the butterfly on plain dark, without swirls. A drop-in for
+ * <ImageBackground source={butterfly} resizeMode="cover">.
+ *
+ * It used to swap between two frames so the antennae seemed to twitch. The client's cleaner
+ * picture came as a single frame, so it is still for now: to bring the twitch back, add a second
+ * frame of this same picture (antennae moved) and fade between the two.
  */
 const ButterflyBackground = ({
   style,
   imageStyle,
   children,
 }: ButterflyBackgroundProps) => {
-  const frameB = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const fade = (toValue: number) =>
-      Animated.timing(frameB, {
-        toValue,
-        duration: FADE_MS,
-        easing: Easing.inOut(Easing.sin),
-        useNativeDriver: true,
-      });
-    const loop = Animated.loop(
-      Animated.sequence([
-        fade(1),
-        Animated.delay(HOLD_MS),
-        fade(0),
-        Animated.delay(HOLD_MS),
-      ]),
-    );
-
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(reduce => {
-        if (!cancelled && !reduce) loop.start();
-      })
-      .catch(() => {
-        if (!cancelled) loop.start();
-      });
-    return () => {
-      cancelled = true;
-      loop.stop();
-    };
-  }, [frameB]);
-
+  const { height } = useWindowDimensions();
   return (
-    <View style={style}>
-      <Animated.Image
-        source={FRAME_A}
-        resizeMode="cover"
-        style={[StyleSheet.absoluteFill, styles.frame, imageStyle]}
-      />
-      <Animated.Image
-        source={FRAME_B}
+    <View style={[style, styles.backdrop]}>
+      <Image
+        source={BUTTERFLY}
         resizeMode="cover"
         style={[
           StyleSheet.absoluteFill,
           styles.frame,
+          { transform: [{ translateY: -height * RAISE }] },
           imageStyle,
-          { opacity: frameB },
         ]}
       />
       {children}
@@ -92,4 +57,6 @@ export default ButterflyBackground;
 
 const styles = StyleSheet.create({
   frame: { width: '100%', height: '100%' },
+  // The picture's own black, so the strip under the raised picture doesn't show.
+  backdrop: { backgroundColor: '#000000' },
 });

@@ -60,7 +60,7 @@ const INCLUDED: { Icon: LucideIcon; title: string; text: string }[] = [
   },
   { Icon: ShieldCheck, title: 'NFT conversion', text: 'From 9,000 pennies' },
   { Icon: Store, title: 'Marketplace', text: 'Sell as an active member' },
-  { Icon: Globe, title: 'To the moon and back', text: 'Your NFTs on show' },
+  { Icon: Globe, title: 'To The Moon And Back', text: 'Your NFTs on show' },
   { Icon: NotebookPen, title: 'Your journal', text: 'Every day, as before' },
 ];
 

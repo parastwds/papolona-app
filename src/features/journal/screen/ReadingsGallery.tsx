@@ -27,6 +27,7 @@ import AppBottomModal from '@/components/AppBottomModal';
 import ScreenHeader from '@/features/artwork/component/ScreenHeader';
 import { SUB_RIPPLE } from '@/features/profile/component/ProfileSubScreen';
 import ReadingCard from '../component/ReadingCard';
+import AdviceButton from '../component/AdviceButton';
 import { hasEmblems } from '@/features/series/artworks';
 
 // The onboarding artwork: butterflies round the edges, dark and calm in the middle.
@@ -63,6 +64,15 @@ const Fact = ({
   </View>
 );
 
+// "14 December, 3:42 pm": a contest's 2 hours end within the day.
+const dateAndTime = (iso: string) =>
+  new Date(iso).toLocaleString([], {
+    day: 'numeric',
+    month: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString([], {
     day: 'numeric',
@@ -72,8 +82,9 @@ const shortDate = (iso: string) =>
 
 /**
  * A failed reading may be contested: the member reworks the interpretation and
- * the judge reads it again, up to three times within 90 days of failing. A pass
- * makes it a passed reading (it counts, and earns its emblem in a series).
+ * the judge reads it again, up to twice within 2 hours of failing. A pass makes
+ * it a passed reading (it counts, and earns its emblem in a series); otherwise
+ * it has failed for good.
  */
 const ContestSection = ({
   reading,
@@ -98,7 +109,8 @@ const ContestSection = ({
         <Text style={styles.body}>
           It failed on {shortDate(reading.failedAt!)}, and passed when contested
           {contest.lastAt ? ` on ${shortDate(contest.lastAt)}` : ''}. It counts
-          as a passed reading.
+          as a passed reading: in a Level 1 or longer series, the completed
+          series can be converted into an NFT.
         </Text>
       </>
     );
@@ -108,12 +120,14 @@ const ContestSection = ({
     return (
       <>
         <Text accessibilityRole="header" style={styles.subheading}>
-          Closed
+          Failed for good
         </Text>
         <Text style={styles.body}>
           {contest.attempts >= contest.maxAttempts
-            ? `Contested ${contest.maxAttempts} times, the most allowed.`
-            : `It could be contested until ${shortDate(contest.until)}.`}
+            ? `Resubmitted ${contest.maxAttempts} times, the most allowed.`
+            : `It could be reworked and resubmitted until ${dateAndTime(
+                contest.until,
+              )}.`}
         </Text>
       </>
     );
@@ -149,10 +163,11 @@ const ContestSection = ({
         Contest this reading
       </Text>
       <Text style={styles.body}>
-        Rework your interpretation and the judge reads it again. You can contest
-        it {contest.attemptsLeft} more{' '}
+        A second chance: rework your interpretation and the judge reads it
+        again. You can resubmit it {contest.attemptsLeft} more{' '}
         {contest.attemptsLeft === 1 ? 'time' : 'times'}, until{' '}
-        {shortDate(contest.until)}. A pass makes it a passed reading.
+        {dateAndTime(contest.until)}. A pass makes it a passed reading;
+        otherwise it fails for good.
       </Text>
       {writing ? (
         <>
@@ -163,7 +178,7 @@ const ContestSection = ({
             autoFocus
             maxLength={5000}
             textAlignVertical="top"
-            placeholder="Split the clue into bites and say what each means…"
+            placeholder="Split the clue into bytes and say what each means…"
             placeholderTextColor="rgba(205, 214, 198, 0.42)"
             accessibilityLabel="Your reworked interpretation"
             style={styles.contestInput}
@@ -227,7 +242,7 @@ const ContestSection = ({
 /**
  * One reading, opened from the readings or the calendar, laid out like the
  * Journal and the listing screens: the clue as tiles with its verdict and
- * question, a table of facts, the interpretation with its bites in a grid, and
+ * question, a table of facts, the interpretation with its bytes in a grid, and
  * (once failed) a way to contest it.
  */
 const ReadingDetail = ({
@@ -346,12 +361,12 @@ const ReadingDetail = ({
       ) : (
         <Text style={styles.body}>
           {reading.expired
-            ? 'Not interpreted within 12 hours.'
+            ? 'Not interpreted within 2 hours.'
             : 'Not interpreted.'}
         </Text>
       )}
 
-      {/* The bites, two to a row: letters from the clue and what they mean. */}
+      {/* The bytes, two to a row: letters from the clue and what they mean. */}
       {parts.length > 0 ? (
         <View style={styles.bites}>
           {parts.map((part, i) => (
@@ -366,6 +381,7 @@ const ReadingDetail = ({
       {judged?.feedback ? (
         <Text style={styles.feedback}>{judged.feedback}</Text>
       ) : null}
+      <AdviceButton reading={reading} onTaken={onContested} />
 
       {reading.canContest || reading.contest ? (
         <ContestSection reading={reading} onContested={onContested} />
@@ -626,7 +642,7 @@ const styles = StyleSheet.create({
     lineHeight: font(22),
   },
   body: { color: COLORS.muted, fontSize: font(14), lineHeight: font(21) },
-  // The bites, two to a row.
+  // The bytes, two to a row.
   bites: {
     flexDirection: 'row',
     flexWrap: 'wrap',

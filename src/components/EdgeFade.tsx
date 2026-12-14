@@ -9,6 +9,9 @@ interface EdgeFadeProps {
   height?: number;
   // Covers the whole parent, padding included, instead of a strip at one edge.
   fill?: boolean;
+  // How much of the fade, in points from the edge, stays nearly solid before it starts to clear.
+  // Ignored with `fill`.
+  hold?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,11 +26,14 @@ const EdgeFade = ({
   edge = 'bottom',
   height = 64,
   fill = false,
+  hold = 0,
   style,
 }: EdgeFadeProps) => {
   const id = `${edge}Fade`;
-  // Fully clear on the content side, nearly solid at the edge.
+  // Fully clear on the content side, nearly solid at the edge (and through the hold next to it).
   const [start, end] = edge === 'bottom' ? [0, 0.95] : [0.95, 0];
+  const held = fill ? 0 : Math.min(Math.max(hold / height, 0), 1);
+  const middle = edge === 'bottom' ? 1 - held : held;
   // A percentage height would leave out the parent's padding, so fill uses top and bottom.
   const placement = fill
     ? StyleSheet.absoluteFill
@@ -38,6 +44,12 @@ const EdgeFade = ({
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={FADE_COLOR} stopOpacity={start} />
+            {/* Where the hold ends (at the edge itself when there is none). */}
+            <Stop
+              offset={middle}
+              stopColor={FADE_COLOR}
+              stopOpacity={edge === 'bottom' ? end : start}
+            />
             <Stop offset="1" stopColor={FADE_COLOR} stopOpacity={end} />
           </LinearGradient>
         </Defs>

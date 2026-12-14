@@ -143,11 +143,12 @@ const StartSeries = ({ navigation }: Props) => {
         >
           <Text style={styles.intro}>
             Each reading the judge passes lights one tile. A reading that fails
-            fails the whole series, and each reading must be completed within 12
+            fails the whole series, and each reading must be completed within 2
             hours of drawing its clue, or the series is lost. A failed reading
-            can be contested up to three times within 90 days: if the judge then
-            passes it, it lights its tile and the series comes back. Singles and
-            twins are practice. Three, six, twelve and twenty-four reading
+            gets a second chance: rework it and resubmit it up to twice within 2
+            hours of failing. If the judge then passes it, it lights its tile
+            and the series comes back; otherwise it has failed for good. Singles
+            and twins are practice. Three, six, twelve and twenty-four reading
             series earn a butterfly emblem, rarer the longer the series, that
             you can keep in your gallery or convert into an NFT.
           </Text>

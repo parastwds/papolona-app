@@ -12,14 +12,17 @@ import {
 } from '@shopify/react-native-skia';
 
 /**
- * How the screen dims its background picture: clear down to `from`, then darkening to `opacity`
- * black by `to` (shares of the screen's height). The moon, above `from`, keeps its full glow.
+ * How the screen veils its background picture in black, from the top of the picture down: each stop
+ * is a share of the picture's height (`at`) and how black the veil is there (`opacity`). The veil is
+ * even above the first stop and below the last.
  */
-export type BackdropDim = { from: number; to: number; opacity: number };
+export type BackdropDim = { at: number; opacity: number }[];
 
 type Props = {
-  // The same dimming the screen lays over the picture, so the strip matches what is behind it.
+  // The same veil the screen lays over the picture, so the strip matches what is behind it.
   dim?: BackdropDim;
+  // How far down the screen the picture is drawn from, when it doesn't start at the top.
+  pictureY?: number;
   // The screen's own background picture (drawn full screen, cover).
   source: number;
   edge: 'top' | 'bottom';
@@ -33,7 +36,14 @@ type Props = {
  * a band on artwork, so this redraws the same piece of the background picture over the content,
  * solid at the edge and clear towards the middle: the content fades into the picture itself.
  */
-const BackdropFade = ({ source, edge, screenY, height, dim }: Props) => {
+const BackdropFade = ({
+  source,
+  edge,
+  screenY,
+  height,
+  dim,
+  pictureY = 0,
+}: Props) => {
   const { width, height: screenHeight } = useWindowDimensions();
   const image = useImage(source);
   if (!image) return null;
@@ -62,16 +72,24 @@ const BackdropFade = ({ source, edge, screenY, height, dim }: Props) => {
           image={image}
           fit="fill"
           x={(width - drawnWidth) / 2}
-          y={(screenHeight - drawnHeight) / 2 - screenY}
+          y={pictureY + (screenHeight - drawnHeight) / 2 - screenY}
           width={drawnWidth}
           height={drawnHeight}
         />
-        {dim ? (
+        {dim?.length ? (
           <Rect x={0} y={0} width={width} height={height}>
             <LinearGradient
-              start={vec(0, screenHeight * dim.from - screenY)}
-              end={vec(0, screenHeight * dim.to - screenY)}
-              colors={['rgba(0, 0, 0, 0)', `rgba(0, 0, 0, ${dim.opacity})`]}
+              start={vec(0, pictureY + screenHeight * dim[0].at - screenY)}
+              end={vec(
+                0,
+                pictureY + screenHeight * dim[dim.length - 1].at - screenY,
+              )}
+              colors={dim.map(stop => `rgba(0, 0, 0, ${stop.opacity})`)}
+              positions={dim.map(
+                stop =>
+                  (stop.at - dim[0].at) /
+                  (dim[dim.length - 1].at - dim[0].at || 1),
+              )}
             />
           </Rect>
         ) : null}

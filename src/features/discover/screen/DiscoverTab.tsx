@@ -184,7 +184,7 @@ const DiscoverTab = () => {
         <View style={styles.grid}>
           <Tile
             width={half}
-            title="To the moon and back"
+            title="To The Moon And Back"
             text="Every member's published series in one artwork."
             onPress={() => navigation.navigate(SCREENS.collectiveArtwork)}
           >

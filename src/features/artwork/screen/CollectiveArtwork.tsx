@@ -3,7 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
-  ImageBackground,
+  Image,
   ListRenderItemInfo,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -35,7 +35,13 @@ import type { WallTile } from '@/services/session';
 import { tierOf } from '@/features/series/artworks';
 import EmblemSet from '@/features/series/component/EmblemSet';
 import { font, hp, wp } from '@/utils/responsive';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, {
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 
 import BackdropFade, { type BackdropDim } from '../component/BackdropFade';
 import {
@@ -59,16 +65,26 @@ const COLUMN_SHARE = 0.6;
 const MOON_SHARE = 0.185;
 // The city's skyline fills this share of the screen's height, from the bottom.
 const CITY_SHARE = 0.155;
+// The title sits this far below the top, to lie within the moon's disc.
+const TITLE_DROP = 14;
 // The header and the distance line, which sit over the moon.
-const HEADER_HEIGHT = 56 + 28;
+const HEADER_HEIGHT = TITLE_DROP + 56 + 28;
+// In the picture, the moon's top edge is this share of the height down from the top.
+const MOON_TOP = 0.054;
 // The bar of controls, which floats over the city.
 const BAR_HEIGHT = 56;
-// The picture is dimmed by a fifth below the moon; the moon keeps its full glow.
-const DIM: BackdropDim = { from: 0.13, to: 0.25, opacity: 0.2 };
+// The veil over the picture: none on the moon, a fifth below it. (The picture's own middle is
+// already dark and clear of wisps, so the emblems and the loop need no heavier veil.)
+const DIM: BackdropDim = [
+  { at: 0.13, opacity: 0 },
+  { at: 0.25, opacity: 0.2 },
+];
 // How much of the artwork's top and bottom dissolves into the picture.
 // Whole points, like the area's own edges, so the strips meet them exactly.
 const TOP_FADE = Math.round(hp(56));
 const BOTTOM_FADE = Math.round(hp(90));
+// Two taps on a set within this long are a double tap, which opens it.
+const DOUBLE_TAP_MS = 320;
 // How long the dot rests at 770,000 km, home again, before the journey starts over at 0.
 const HOME_HOLD_MS = 1400;
 
@@ -102,13 +118,15 @@ const Control = ({
 );
 
 /**
- * To the moon and back: the collaborative artwork. Every emblem set members have made public, in one
+ * To The Moon And Back: the collaborative artwork. Every emblem set members have made public, in one
  * column that opens at the top, under the moon, on the newest, and runs down to the city and the
  * first one published (the launch).
  *
  * Scrolling is the journey. Down through the whole artwork is the way out, 0 to 385,000 km: the dot
  * goes down one side of the loop. Scrolling back up is the way home, on to 770,000 km: the dot climbs
- * the other side, and at the top it is back where it started, at 0. Tap a set to open it.
+ * the other side, and at the top it is back where it started, at 0.
+ *
+ * One tap on a set outlines it and brings it to the middle; a double tap opens it, with all its details.
  */
 const CollectiveArtwork = ({ navigation }: Props) => {
   const wall = useWall();
@@ -141,8 +159,16 @@ const CollectiveArtwork = ({ navigation }: Props) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // The artwork starts under the moon, so its emblems dissolve into the dark at the moon's edge.
+  // The picture is drawn a little lower, so the moon's top edge tucks just under the camera cutout
+  // instead of hiding behind it.
+  const pictureY = Math.round(
+    Math.max(0, insets.top - 4 - height * MOON_TOP),
+  );
   const moonGap = Math.round(
-    Math.max(0, height * MOON_SHARE - insets.top - HEADER_HEIGHT),
+    Math.max(
+      0,
+      height * MOON_SHARE + pictureY - insets.top - HEADER_HEIGHT,
+    ),
   );
   const columnWidth = Math.round(width * COLUMN_SHARE);
   const listRef = useRef<FlatList<WallTile>>(null);
@@ -200,7 +226,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
         if (atFarEnd) journey.phase = 'back';
         if (!journey.home) distance.setValue(progress * MOON_KM);
       } else if (atHome) {
-        // To the moon and back: 770,000 km, then the journey starts again from 0.
+        // To The Moon And Back: 770,000 km, then the journey starts again from 0.
         journey.phase = 'out';
         distance.setValue(ROUND_TRIP_KM);
         journey.home = setTimeout(() => {
@@ -219,6 +245,41 @@ const CollectiveArtwork = ({ navigation }: Props) => {
     [navigation],
   );
 
+  // The set the user tapped: outlined, and brought to the middle of the scrolling area.
+  const [selected, setSelected] = useState<string | null>(null);
+  const tap = useRef({
+    id: '',
+    at: 0,
+    // Waits out the double tap before scrolling, so the second tap lands on the same set.
+    centre: undefined as ReturnType<typeof setTimeout> | undefined,
+  }).current;
+  useEffect(() => () => clearTimeout(tap.centre), [tap]);
+
+  const onTap = useCallback(
+    (tile: WallTile, index: number) => {
+      const now = Date.now();
+      clearTimeout(tap.centre);
+      if (tap.id === tile.id && now - tap.at < DOUBLE_TAP_MS) {
+        tap.id = '';
+        open(tile);
+        return;
+      }
+      tap.id = tile.id;
+      tap.at = now;
+      setSelected(tile.id);
+      tap.centre = setTimeout(
+        () =>
+          listRef.current?.scrollToIndex({
+            index,
+            viewPosition: 0.5,
+            animated: true,
+          }),
+        DOUBLE_TAP_MS,
+      );
+    },
+    [open, tap],
+  );
+
   const page = (direction: 1 | -1) =>
     listRef.current?.scrollToOffset({
       offset: Math.max(0, offset.current + direction * height * 0.5),
@@ -226,7 +287,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
     });
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<WallTile>) => {
+    ({ item, index }: ListRenderItemInfo<WallTile>) => {
       const maker = (item.creator ?? item.owner).name;
       const month = months.get(item.id);
       return (
@@ -237,13 +298,14 @@ const CollectiveArtwork = ({ navigation }: Props) => {
             accessibilityRole="imagebutton"
             accessibilityLabel={`${tierOf(item).label} by ${maker}${
               item.convertedAt ? ', NFT' : ''
-            }${item.reference ? `, reference ${item.reference}` : ''}. Open.`}
-            onPress={() => open(item)}
-            style={({ pressed }) => [
+            }${item.reference ? `, reference ${item.reference}` : ''}`}
+            accessibilityHint="Tap to outline it, double tap to open its details"
+            accessibilityState={{ selected: item.id === selected }}
+            onPress={() => onTap(item, index)}
+            style={[
               styles.frame,
               { width: columnWidth },
-              item.convertedAt && styles.frameNft,
-              pressed && styles.pressed,
+              item.id === selected && styles.frameSelected,
             ]}
           >
             <EmblemSet
@@ -255,7 +317,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
         </View>
       );
     },
-    [columnWidth, months, open],
+    [columnWidth, months, onTap, selected],
   );
 
   // Where the artwork's area sits on the screen, for the fades at its edges.
@@ -270,7 +332,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
           <WallEmpty
             text={getErrorMessage(
               wall.error,
-              'Could not load To the moon and back.',
+              'Could not load To The Moon And Back.',
             )}
           />
         </View>
@@ -279,7 +341,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
     if (tiles.length === 0) {
       return (
         <View style={styles.message}>
-          <WallEmpty text="Nothing here yet. Emblems members make public, and NFTs put up for sale, join To the moon and back." />
+          <WallEmpty text="Nothing here yet. Emblems members make public, and NFTs put up for sale, join To The Moon And Back." />
         </View>
       );
     }
@@ -290,6 +352,9 @@ const CollectiveArtwork = ({ navigation }: Props) => {
           data={tiles}
           keyExtractor={item => item.id}
           renderItem={renderItem}
+          extraData={selected}
+          // A set tapped before its neighbours are measured: nothing to scroll to yet.
+          onScrollToIndexFailed={() => undefined}
           contentContainerStyle={[
             styles.content,
             { paddingBottom: BOTTOM_FADE },
@@ -326,6 +391,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
         <BackdropFade
           source={BACKGROUND}
           dim={DIM}
+          pictureY={pictureY}
           edge="top"
           screenY={body.y}
           height={TOP_FADE}
@@ -333,6 +399,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
         <BackdropFade
           source={BACKGROUND}
           dim={DIM}
+          pictureY={pictureY}
           edge="bottom"
           screenY={body.y + body.height - BOTTOM_FADE}
           height={BOTTOM_FADE}
@@ -354,24 +421,53 @@ const CollectiveArtwork = ({ navigation }: Props) => {
   };
 
   return (
-    <ImageBackground
-      source={BACKGROUND}
-      resizeMode="cover"
-      style={styles.background}
-    >
+    <View style={styles.background}>
+      <Image
+        source={BACKGROUND}
+        resizeMode="cover"
+        style={[styles.picture, { top: pictureY }]}
+      />
       <StatusBar
         translucent
         backgroundColor="transparent"
         barStyle="light-content"
       />
-      <Svg pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg
+        pointerEvents="none"
+        style={[styles.picture, { top: pictureY }]}
+      >
         <Defs>
           <LinearGradient id="moonDim" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset={DIM.from} stopColor="#000" stopOpacity={0} />
-            <Stop offset={DIM.to} stopColor="#000" stopOpacity={DIM.opacity} />
+            {DIM.map(stop => (
+              <Stop
+                key={stop.at}
+                offset={stop.at}
+                stopColor="#000"
+                stopOpacity={stop.opacity}
+              />
+            ))}
+          </LinearGradient>
+          {/* Moonlight on the top of the crescent, which the picture leaves dark. */}
+          <RadialGradient
+            id="moonLight"
+            cx="50%"
+            cy={`${MOON_TOP * 100 + 3}%`}
+            rx="46%"
+            ry="9%"
+            gradientUnits="objectBoundingBox"
+          >
+            <Stop offset={0} stopColor="#FFF6C8" stopOpacity={0.3} />
+            <Stop offset={1} stopColor="#FFF6C8" stopOpacity={0} />
+          </RadialGradient>
+          {/* The strip above the lowered picture runs into it without an edge. */}
+          <LinearGradient id="topBlend" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={0} stopColor="#020503" stopOpacity={1} />
+            <Stop offset={1} stopColor="#020503" stopOpacity={0} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#moonDim)" />
+        <Rect width="100%" height="30%" fill="url(#moonLight)" />
+        <Rect width="100%" height={24} fill="url(#topBlend)" />
       </Svg>
       <SafeAreaView style={styles.flex} edges={['top']}>
         <View style={styles.header}>
@@ -383,9 +479,16 @@ const CollectiveArtwork = ({ navigation }: Props) => {
           >
             <ArrowLeft size={22} color={CREAM} strokeWidth={1.7} />
           </Pressable>
-          <Text accessibilityRole="header" style={styles.title} numberOfLines={1}>
-            To the moon and back
+          <Text
+            accessibilityRole="header"
+            style={styles.title}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            To The Moon And Back
           </Text>
+          {/* Balances the back arrow, so the title is centred on the moon. */}
+          <View style={styles.back} />
         </View>
         <View style={styles.distance}>
           <MoonDistance distance={distance} />
@@ -400,7 +503,10 @@ const CollectiveArtwork = ({ navigation }: Props) => {
           }
           style={[
             styles.body,
-            { marginTop: moonGap, marginBottom: Math.round(height * CITY_SHARE) },
+            {
+              marginTop: moonGap,
+              marginBottom: Math.round(height * CITY_SHARE - pictureY),
+            },
           ]}
         >
           {renderBody()}
@@ -437,7 +543,7 @@ const CollectiveArtwork = ({ navigation }: Props) => {
           </View>
         ) : null}
       </SafeAreaView>
-    </ImageBackground>
+    </View>
   );
 };
 
@@ -447,16 +553,23 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { flex: 1, overflow: 'hidden' },
   background: { flex: 1, backgroundColor: '#020503' },
+  // The picture and its veil: the screen's size, drawn from a little below the top.
+  picture: {
+    position: 'absolute',
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
   center: { marginTop: hp(40) },
   message: { paddingHorizontal: wp(20) },
   header: {
     minHeight: 56,
+    marginTop: TITLE_DROP,
     flexDirection: 'row',
     alignItems: 'center',
     gap: wp(4),
     // The arrow's 48 touch area overhangs the gutter, so the arrow itself sits on it.
-    paddingLeft: wp(20) - 13,
-    paddingRight: wp(20),
+    paddingHorizontal: wp(20) - 13,
   },
   back: {
     width: 48,
@@ -469,6 +582,7 @@ const styles = StyleSheet.create({
     color: CREAM,
     fontFamily: 'serif',
     fontSize: font(24),
+    textAlign: 'center',
     textShadowColor: 'rgba(0, 0, 0, 0.9)',
     textShadowRadius: 6,
   },
@@ -476,16 +590,17 @@ const styles = StyleSheet.create({
   content: { paddingTop: hp(44), gap: hp(14) },
   loading: { marginVertical: hp(20) },
   item: { alignItems: 'center', gap: hp(10) },
-  // Fine and dim, as the client asked; an NFT's is gold.
+  // Barely there, as the client asked; the same for every set, so the outline of the tapped one
+  // is the only strong line. Both are one point wide, so outlining a set doesn't move anything.
   frame: {
     overflow: 'hidden',
     padding: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(232, 213, 138, 0.35)',
+    borderWidth: 1,
+    borderColor: 'rgba(232, 213, 138, 0.2)',
     borderRadius: 14,
     backgroundColor: '#000',
   },
-  frameNft: { borderWidth: 1, borderColor: 'rgba(217, 199, 126, 0.8)' },
+  frameSelected: { borderColor: 'rgba(232, 213, 138, 0.95)' },
   month: {
     color: MUTED,
     fontSize: font(11),

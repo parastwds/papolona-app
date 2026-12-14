@@ -14,7 +14,7 @@ interface MembershipProgressProps {
   onOpenMembership: () => void;
 }
 
-/** One labelled bar: "Days  5 of 28". */
+/** One labelled bar: "Singles  4 of 10". */
 export const ApprenticeshipBar = ({
   label,
   now,
@@ -47,27 +47,27 @@ export const ApprenticeshipBar = ({
   </View>
 );
 
-/** The apprenticeship's two measures: its days and its passed readings. */
+/** The apprenticeship's two parts, in order: its Singles, then its Twins. */
 export const ApprenticeshipBars = ({ data }: { data: ProbationProgress }) => (
   <View>
     <ApprenticeshipBar
-      label="Days"
-      now={Math.min(data.daysDone, data.daysRequired)}
-      max={data.daysRequired}
+      label="Singles"
+      now={data.singlesDone}
+      max={data.singlesRequired}
     />
     <ApprenticeshipBar
-      label="Readings passed"
-      now={data.readingsDone}
-      max={data.readingsTarget}
+      label="Twins"
+      now={data.twinsDone}
+      max={data.twinsRequired}
     />
   </View>
 );
 
 /**
- * How far a new user is towards membership: the apprenticeship lasts 28 days
- * and needs at least 30 passed readings in a multiple of 3 (30, 33, 36…).
- * Once both are met it leads to joining and choosing a membership; members
- * see the series card instead (see Home). Hidden while it can't load.
+ * How far a new user is towards membership: the apprenticeship is 10 Singles,
+ * then 10 Twins, every reading passed. Once done it leads to joining and
+ * choosing a membership; members see the series card instead (see Home).
+ * Hidden while it can't load.
  */
 const MembershipProgress = ({
   onPress,
@@ -103,9 +103,9 @@ const MembershipProgress = ({
 
       <Text style={styles.text}>
         {complete
-          ? `You’ve completed ${data.daysRequired} days and ${data.readingsDone} passed readings. Choose your membership (Explorer, Creator or Collector), then receive your Sensitisation Package: initiation into the Papolona Method. As a member your prompts go from 90 to 30 a month: trust your own splits more.`
-          : data.readingsDone === 0
-          ? `Draw a clue in the Journal and interpret it. Each interpretation the AI judge passes is a reading. You graduate after ${probationRule(
+          ? `You’ve completed ${data.singlesRequired} Singles and ${data.twinsRequired} Twins. Choose your membership (Explorer, Creator or Collector), then receive your Sensitisation Package: initiation into the Papolona Method. As a member your prompts go from 90 to 30 a month: trust your own splits more.`
+          : data.singlesDone === 0 && !data.current
+          ? `Draw a clue in the Journal and interpret it. A Single is one reading the AI judge passes for poetic coherence; a Twin is two in a row. You graduate after ${probationRule(
               data,
             )}.`
           : probationNext(data)}

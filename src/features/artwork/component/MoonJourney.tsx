@@ -4,7 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { font } from '@/utils/responsive';
 
 /**
- * The journey of To the moon and back: scrolling down through the artwork is the way out (0 to
+ * The journey of To The Moon And Back: scrolling down through the artwork is the way out (0 to
  * 385,000 km at its far end), scrolling back up is the way home (to 770,000 km), and home is 0 again.
  */
 export const MOON_KM = 385_000;

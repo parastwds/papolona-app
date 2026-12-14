@@ -330,14 +330,18 @@ const SeriesDetail = ({ navigation, route }: Props) => {
 
   // The NFT, the marketplace and the collective artwork: where each stands and its next step.
   const renderActions = (item: NftSeries) => {
-    // Single and twin are practice: their emblems stay here, nothing more.
+    // Single and twin are practice: they never become an NFT or go on sale,
+    // but they can join the collective artwork.
     if (!item.nftEligible) {
       return (
-        <ActionRow
-          icon={ShieldCheck}
-          title="Practice"
-          status="Practice emblems stay in your gallery: they cannot become an NFT or be sold"
-        />
+        <>
+          <ActionRow
+            icon={ShieldCheck}
+            title="Practice"
+            status="Singles and Twins cannot become an NFT or be sold, but they can join the collective artwork"
+          />
+          {renderVisibility(item, item.status !== 'completed')}
+        </>
       );
     }
     // An unfinished series keeps its emblems but can never be converted.
@@ -494,7 +498,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           <Globe size={20} color={COLORS.sage} strokeWidth={1.6} />
           <Pressable
             accessibilityRole={isPublic ? 'link' : undefined}
-            accessibilityLabel={`To the moon and back: ${status}.${
+            accessibilityLabel={`To The Moon And Back: ${status}.${
               isPublic ? ' Open it on the artwork.' : ''
             }`}
             disabled={!isPublic}
@@ -503,7 +507,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
             }
             style={({ pressed }) => [styles.flex, pressed && styles.rowPressed]}
           >
-            <Text style={subText.rowTitle}>To the moon and back</Text>
+            <Text style={subText.rowTitle}>To The Moon And Back</Text>
             <Text style={subText.rowDescription} numberOfLines={2}>
               {status}
             </Text>
@@ -523,7 +527,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
               true: COLORS.goldSolid,
             }}
             thumbColor={COLORS.cream}
-            accessibilityLabel="Public on To the moon and back"
+            accessibilityLabel="Public on To The Moon And Back"
             accessibilityHint={
               item.listing
                 ? 'Withdraw it from sale to make it private.'
@@ -671,7 +675,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           Put it up for auction
         </Text>
         <Text style={styles.sheetText}>
-          It becomes public on To the moon and back. Papolona, as your agent,
+          It becomes public on To The Moon And Back. Papolona, as your agent,
           first offers it to Collector members in an auction for 30 days:
           Collectors bid from your starting price, and the highest bid wins
           when the auction closes. If nobody bids, it opens to everyone in

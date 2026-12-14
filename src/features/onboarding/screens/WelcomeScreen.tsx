@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   ImageBackground,
@@ -15,17 +15,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation';
+import ManifestoSheet from '../components/ManifestoSheet';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 
 const WelcomeScreen = ({ navigation }: Props) => {
   const { height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
+  const [manifestoOpen, setManifestoOpen] = useState(false);
 
   return (
     <ImageBackground
       source={require('../../../../assets/welcome_butterfly_bg.webp')}
       resizeMode="cover"
+      // The butterfly sits a little lower than in the picture, clear of the wordmark. The picture's
+      // edges are black, like the screen behind it, so moving it leaves no visible gap.
+      imageStyle={{ transform: [{ translateY: height * 0.045 }] }}
       style={styles.background}
     >
       <StatusBar
@@ -62,6 +67,16 @@ const WelcomeScreen = ({ navigation }: Props) => {
             Ignite your perception of{'\n'}nature's Dark Beauty.
           </Text>
 
+          {/* Optional reading before entering: opens the manifesto in a sheet. */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setManifestoOpen(true)}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.buttonPressed}
+          >
+            <Text style={styles.manifestoLink}>Read the Papolona Manifesto</Text>
+          </Pressable>
+
           <Pressable
             accessibilityRole="button"
             onPress={() => navigation.navigate(SCREENS.opening)}
@@ -82,6 +97,10 @@ const WelcomeScreen = ({ navigation }: Props) => {
           </Pressable>
         </View>
       </View>
+      <ManifestoSheet
+        visible={manifestoOpen}
+        onClose={() => setManifestoOpen(false)}
+      />
     </ImageBackground>
   );
 };
@@ -94,7 +113,7 @@ const COLORS = {
 const styles = StyleSheet.create({
   background: {
     flex: 1,
-    backgroundColor: '#020905',
+    backgroundColor: '#000000',
   },
   content: {
     flex: 1,
@@ -130,6 +149,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '400',
     textAlign: 'center',
+  },
+  manifestoLink: {
+    color: COLORS.gold,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+    textDecorationLine: 'underline',
   },
   actions: {
     width: '100%',

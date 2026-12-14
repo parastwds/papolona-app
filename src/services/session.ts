@@ -373,25 +373,27 @@ export function deleteReminder(id: string) {
   );
 }
 
-// The apprenticeship: at least `daysRequired` (28) days from sign-up, and at least `readingsRequired`
-// (30) passed readings in a multiple of `readingsStep` (3): 30, 33, 36…
+// The apprenticeship: `singlesRequired` (10) Singles completed, then `twinsRequired` (10) Twins, every
+// reading passed by the judge. Each clue an apprentice draws goes into their open Single or Twin, or starts
+// the next one; a failed reading fails its Single or Twin, which then starts over. No minimum days.
 export type ProbationProgress = {
   status: string;
-  // Readings the judge has passed so far.
+  // What the apprentice is on: Singles, then Twins, then 'complete'.
+  stage: 'single' | 'twin' | 'complete';
+  singlesDone: number;
+  singlesRequired: number;
+  twinsDone: number;
+  twinsRequired: number;
+  // The Single or Twin in progress: how many of its readings have passed. null between them.
+  current: {
+    id: string;
+    length: number;
+    label: string;
+    readingsDone: number;
+  } | null;
+  // Every reading the judge has passed so far.
   readingsDone: number;
-  // The minimum number of passed readings.
-  readingsRequired: number;
-  readingsStep: number;
-  // The count to reach next: the minimum, or the next multiple of the step (31 → 33).
-  readingsTarget: number;
-  readingsMet: boolean;
-  // Whole days since sign-up, and the apprenticeship's length.
-  daysDone: number;
-  daysRequired: number;
-  daysMet: boolean;
-  // When the apprenticeship's days are up (ISO).
-  endsAt: string;
-  // Days and readings both met (or already a member): the user can join and choose a membership.
+  // Singles and Twins done (or already a member): the user can join and choose a membership.
   complete: boolean;
 };
 
@@ -762,7 +764,9 @@ export type Interpretation = {
   verdict: 'pass' | 'fail';
   // How the judge read the split: each part of the clue and its meaning.
   parts: { part: string; meaning: string }[];
-  feedback: string;
+  // Papolona's words on it. On a fail this is its advice, null until paid for
+  // (see Reading.advice).
+  feedback: string | null;
   judgedAt: string;
 };
 
@@ -792,6 +796,9 @@ export type Reading = {
   question: string;
   generatedAt: string;
   interpretation: Interpretation | null;
+  // On a fail: Papolona's advice (why it failed, how to improve it), its price
+  // in pennies and whether it has been paid for. null on a pass or before judging.
+  advice?: { taken: boolean; price: number } | null;
   ratings: ReadingRatings | null;
   // The NFT series it was drawn in, and the tile its pass revealed.
   seriesId?: string | null;
@@ -805,7 +812,7 @@ export type Reading = {
   maxAttempts?: number;
   // When the split options open: five minutes after the draw.
   promptAvailableAt?: string;
-  // It must be passed by deadlineAt (12 hours after the draw), or it fails:
+  // It must be passed by deadlineAt (2 hours after the draw), or it fails:
   // expired is then true.
   deadlineAt?: string;
   expired?: boolean;
@@ -819,7 +826,8 @@ export type Reading = {
 };
 
 // A failed reading may be contested: reworked and judged again by the AI, up
-// to maxAttempts (3) times until `until` (90 days after it failed).
+// to maxAttempts (2) times until `until` (2 hours after it failed). After that
+// it has failed for good.
 export type ReadingContest = {
   attempts: number;
   attemptsLeft: number;
@@ -1302,6 +1310,15 @@ export type ClueStatus = {
   lastClue: Reading | null;
   // Missing from a backend older than prompts.
   prompts?: PromptAllowance;
+  // At most `max` clues in any `periodHours`: when none remain, nextAt is when
+  // the next one opens.
+  limit?: {
+    max: number;
+    periodHours: number;
+    used: number;
+    remaining: number;
+    nextAt: string | null;
+  };
 };
 
 /** Whether a clue can be drawn now, and the latest clue. */
@@ -1369,10 +1386,22 @@ export function rateReading(id: string, stars: number) {
 
 /**
  * Contests a failed reading: a reworked interpretation, judged again by the AI
- * (3 times at most, within 90 days of failing). A pass makes it a passed
- * reading: it counts toward the apprenticeship and, in a series, earns its
- * emblem. Fails with CANNOT_CONTEST or AI_UNAVAILABLE (nothing used).
+ * (twice at most, within 2 hours of failing; after that it has failed for
+ * good). A pass makes it a passed reading: it counts toward the apprenticeship
+ * and, in a series, earns its emblem. Fails with CANNOT_CONTEST or AI_UNAVAILABLE (nothing used).
  */
+/**
+ * Papolona's advice on a failed reading (why it failed, how to improve it), for
+ * its price in pennies. Returns the reading with its feedback. Fails with
+ * NOT_ENOUGH_PENNIES or NO_ADVICE.
+ */
+export function takeAdvice(id: string) {
+  return authenticatedRequest<{ reading: Reading }>(
+    `/clue-string/${encodeURIComponent(id)}/advice`,
+    { method: 'POST' },
+  );
+}
+
 export function contestReading(
   id: string,
   input: { text: string; source: JournalEntrySource },

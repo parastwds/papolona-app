@@ -61,7 +61,7 @@ const PUSH_ROWS: {
   title: string;
   description: string;
 }[] = [
-  { key: 'readings', title: 'Readings', description: 'Your daily reading, a reading’s last hour and your reminders.' },
+  { key: 'readings', title: 'Readings', description: 'Your daily reading, a reading’s last 15 minutes and your reminders.' },
   { key: 'messages', title: 'Messages', description: 'Messages, message requests and requests to see your profile.' },
   { key: 'market', title: 'Marketplace', description: 'Offers on your NFTs, bids, auctions and sales.' },
   { key: 'membership', title: 'Membership', description: 'Staying active, and your membership.' },

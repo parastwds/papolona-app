@@ -375,15 +375,12 @@ const styles = StyleSheet.create({
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: GOLD },
   radioText: { color: CREAM, fontSize: font(16) },
   radioTextOn: { color: GOLD, fontWeight: '700' },
-  // The butterflies in an orange frame, with the level badges to its right.
+  // The butterflies, unframed, with the level badges to their right.
   gridRow: { flexDirection: 'row', alignItems: 'stretch', marginTop: hp(10) },
   grid: {
     flex: 1,
     paddingVertical: hp(6),
     paddingHorizontal: wp(6),
-    borderWidth: 1,
-    borderColor: ORANGE,
-    borderRadius: 14,
   },
   butterflyRow: { flexDirection: 'row', height: wp(40) },
   cell: { flex: 1, alignItems: 'center', justifyContent: 'center' },

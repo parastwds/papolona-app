@@ -65,21 +65,18 @@ import { askForPushOnce } from '@/services/push';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import SeriesBox from '@/features/series/component/SeriesBox';
-import {
-  failedTilesOf,
-  hasEmblems,
-  rarityOf,
-  tierOf,
-} from '@/features/series/artworks';
+import { failedTilesOf, rarityOf, tierOf } from '@/features/series/artworks';
 import EmblemTile, { EMBLEM_GAP } from '@/features/series/component/EmblemTile';
 import ActiveThreads, { DiscoveryItem } from '../component/ActiveThreads';
+import AdviceButton from '../component/AdviceButton';
+import SubmitToGallery from '../component/SubmitToGallery';
 import JournalCalendar from '../component/JournalCalendar';
 import MonthTile from '../component/MonthTile';
 import AppBottomModal from '@/components/AppBottomModal';
 import ReadingRating from '../component/ReadingRating';
 import ReadingTimeLeft from '../component/ReadingTimeLeft';
 import CluePrompt, { promptsLeftText } from '../component/CluePrompt';
-import { probationNext, probationShort } from '@/features/home/probation';
+import { probationCompact } from '@/features/home/probation';
 import { PENDING_ID_PREFIX, useJournalCache } from '../journalCache';
 import { JournalDay, dayTitle, formatTime, groupByDay } from '../journalDays';
 
@@ -217,8 +214,8 @@ const JournalTab = () => {
       keptJudgedId === lastClue.id)
       ? lastClue
       : null;
-  // The clue waits for an interpretation, a first one (within its 12 hours)
-  // or a contest the user chose (within 90 days of failing): the composer asks
+  // The clue waits for an interpretation, a first one (within its 2 hours)
+  // or a contest the user chose (within 2 hours of failing): the composer asks
   // for it, and the AI judges it.
   const awaitingInterpretation =
     shownReading !== null &&
@@ -651,12 +648,17 @@ ${text}`
       setQuestion('');
       setClue(reading);
     } catch (error) {
-      // The last clue still waits for its interpretation: show it again.
+      // The last clue still waits for its interpretation, or the six in twelve
+      // hours are used: show where things stand again.
       if (
         error instanceof ApiRequestError &&
-        error.code === 'INTERPRET_FIRST'
+        (error.code === 'INTERPRET_FIRST' || error.code === 'READING_LIMIT')
       ) {
         clueStatus.refetch();
+      }
+      if (error instanceof ApiRequestError && error.code === 'READING_LIMIT') {
+        setDrawError(null);
+        return;
       }
       // Under START, where the member is looking; nothing was charged.
       setDrawError({
@@ -761,7 +763,7 @@ ${text}`
     setTimeout(() => openComposer('text'), 0);
   };
 
-  // The 12 hours ran out: the server now counts the reading as failed (and a
+  // The hour ran out: the server now counts the reading as failed (and a
   // member's series with it).
   const onTimeUp = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: queryKeys.clueStatus });
@@ -1048,7 +1050,7 @@ ${text}`
       <View style={styles.composerHead}>
         <Text style={[styles.cardDescription, styles.flex]}>
           {awaitingInterpretation
-            ? 'Split the clue string into bites you intuitively believe are meaningful, describe what each bite means, and combine them into one message.'
+            ? 'Split the clue string into bytes you intuitively believe are meaningful, describe what each byte means, and combine them into one message.'
             : ''}
         </Text>
         {renderModeToggle()}
@@ -1074,11 +1076,23 @@ ${text}`
     queryClient.invalidateQueries({ queryKey: queryKeys.statsAll });
   };
 
+  // Paid advice on a fail: today's reading now shows Papolona's feedback.
+  const onAdviceTaken = (reading: Reading) => {
+    cacheLastClue(reading);
+    setLastClue(reading);
+  };
+
   const renderVerdict = (reading: Reading) => {
     const result = reading.interpretation;
     if (!result) return null;
     const passed = result.verdict === 'pass';
     const progress = probation.data;
+    const apprentice = !!progress && progress.status !== 'member';
+    // The apprentice's Single or Twin this reading was in, failed with it.
+    const apprenticeFailed =
+      apprentice &&
+      judgedSeries?.id === lastClue?.seriesId &&
+      judgedSeries?.status === 'failed';
     return (
       <View style={styles.verdict}>
         <View style={[styles.verdictBadge, !passed && styles.verdictBadgeFail]}>
@@ -1099,11 +1113,12 @@ ${text}`
             ))}
           </View>
         )}
-        <Text style={styles.verdictFeedback}>{result.feedback}</Text>
+        {result.feedback ? (
+          <Text style={styles.verdictFeedback}>{result.feedback}</Text>
+        ) : null}
+        <AdviceButton reading={reading} onTaken={onAdviceTaken} />
         {passed && reading.passedOnContest ? (
-          <Text style={styles.verdictDays}>
-            Passed on contest: it now counts as a passed reading.
-          </Text>
+          <Text style={styles.verdictDays}>Passed on contest.</Text>
         ) : null}
         {!passed && (
           <Text style={[styles.verdictDays, styles.verdictFailText]}>
@@ -1113,36 +1128,36 @@ ${text}`
         {progress && progress.status !== 'member' && (
           <Text style={styles.verdictDays}>
             {progress.complete
-              ? `Apprenticeship complete: ${progress.readingsDone} readings passed. Once you join, your prompts go from 90 to 30 a month.`
-              : `Apprenticeship · ${probationShort(progress)}. ${probationNext(
-                  progress,
-                )}`}
+              ? 'Apprenticeship complete.'
+              : `${
+                  apprenticeFailed ? `${judgedSeries.label} failed · ` : ''
+                }${probationCompact(progress)}`}
           </Text>
         )}
-        {judgedSeries && judgedSeries.id === lastClue?.seriesId && (
-          <Text
-            style={[
-              styles.verdictDays,
-              judgedSeries.status === 'failed' && styles.verdictFailText,
-            ]}
-          >
-            {judgedSeries.status === 'completed'
-              ? completionText(judgedSeries)
-              : judgedSeries.status === 'failed'
-              ? `Your series has failed with this reading. ${
-                  judgedSeries.revealedCount > 0
-                    ? `Its ${judgedSeries.revealedCount} ${
-                        judgedSeries.revealedCount === 1
-                          ? 'emblem stays'
-                          : 'emblems stay'
-                      } in your gallery, but it can never become an NFT.`
-                    : 'You can start a new series.'
-                }`
-              : passed
-              ? `A butterfly lights up: ${judgedSeries.revealedCount} of ${judgedSeries.length} in your series.`
-              : `No butterfly this time: ${judgedSeries.revealedCount} of ${judgedSeries.length} lit.`}
-          </Text>
-        )}
+        {/* An apprentice's Single or Twin is told in the apprenticeship line above. */}
+        {judgedSeries &&
+          judgedSeries.id === lastClue?.seriesId &&
+          !apprentice && (
+            <Text
+              style={[
+                styles.verdictDays,
+                judgedSeries.status === 'failed' && styles.verdictFailText,
+              ]}
+            >
+              {judgedSeries.status === 'completed'
+                ? completionText(judgedSeries)
+                : judgedSeries.status === 'failed'
+                ? 'Series failed.'
+                : `${judgedSeries.revealedCount} of ${judgedSeries.length} tiles lit.`}
+            </Text>
+          )}
+        {/* An approved reading that completes its Single, Twin or series: submit it. */}
+        {judgedSeries && judgedSeries.id === lastClue?.seriesId && passed ? (
+          <SubmitToGallery
+            series={judgedSeries}
+            onSubmitted={setJudgedSeries}
+          />
+        ) : null}
       </View>
     );
   };
@@ -1284,7 +1299,10 @@ ${text}`
         </Pressable>
       );
     }
-    const canDraw = !isGeneratingClue;
+    // Six clues in twelve hours: the next opens at limit.nextAt.
+    const limit = clueStatus.data?.limit;
+    const limitReached = !!limit && limit.remaining <= 0 && !!limit.nextAt;
+    const canDraw = !isGeneratingClue && !limitReached;
     return (
       <View>
         {renderDayHead(null)}
@@ -1305,6 +1323,16 @@ ${text}`
               have {formatPennies(wallet.data.balance)}
             </Text>
           </Pressable>
+        ) : null}
+        {limitReached ? (
+          <Text style={styles.pennyHintText}>
+            {`${limit.max} readings in ${
+              limit.periodHours
+            } hours · next at ${new Date(limit.nextAt!).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}`}
+          </Text>
         ) : null}
         {/* One field and one button: the field grows as the question is typed. */}
         <View style={styles.askRow}>
@@ -1480,12 +1508,17 @@ ${text}`
   // A Collector: no readings, only the way to the NFTs.
   const renderCollector = () => (
     <View style={[styles.today, styles.box]}>
-      <Text style={styles.collectorTitle}>Readings aren’t part of Collector</Text>
+      <Text style={styles.collectorTitle}>
+        Readings aren’t part of Collector
+      </Text>
       <Text style={styles.collectorText}>Collectors buy NFTs.</Text>
       <Pressable
         accessibilityRole="button"
         onPress={() => navigation.navigate(SCREENS.marketplace)}
-        style={({ pressed }) => [styles.collectorButton, pressed && { opacity: 0.8 }]}
+        style={({ pressed }) => [
+          styles.collectorButton,
+          pressed && { opacity: 0.8 },
+        ]}
       >
         <Text style={styles.collectorButtonText}>Open the Marketplace</Text>
       </Pressable>
@@ -1508,7 +1541,7 @@ ${text}`
         <View style={styles.box}>
           {renderSection({
             id: 'question',
-            title: clueDrawn ? 'Your question' : 'Ask your question',
+            title: clueDrawn ? 'Your question' : 'Build your Papolona reading',
             content: renderTodaysReading(),
             summary: shownReading
               ? `${shownReading.clue} · ${
@@ -1542,7 +1575,7 @@ ${text}`
                   : 'Journal your conclusions to set up a new question'),
               defaultOpen: awaitingInterpretation,
               locked: !canCapture,
-              hint: 'Split the clue string above into bites you see as meaningful, and give your interpretation of them here.',
+              hint: 'Split the clue string above into bytes you see as meaningful, and give your interpretation of them here.',
               done: judged?.verdict === 'pass',
             })}
           </View>
@@ -1603,7 +1636,7 @@ ${text}`
             <Text style={styles.todaysQuestion}>{clue.question}</Text>
           ) : null}
           <Text style={styles.clueHint}>
-            Split the clue string into bites that seem meaningful, say what each
+            Split the clue string into bytes that seem meaningful, say what each
             means, and combine them into one message in your journal.
           </Text>
           <Pressable
@@ -1909,9 +1942,9 @@ function promptOpensAtOf(reading: Reading) {
 }
 
 // A reading must be passed within this long of its draw (older backends don't say).
-const READING_WINDOW_MS = 12 * 60 * 60 * 1000;
+const READING_WINDOW_MS = 2 * 60 * 60 * 1000;
 const EXPIRED_TEXT =
-  'Time is up: this reading was not completed within 12 hours, so it has failed. Start a new reading.';
+  'Time is up: this reading was not completed within 2 hours, so it has failed. Start a new reading.';
 
 /** When the reading must be completed by, on this device's clock. */
 function deadlineOf(reading: Reading) {
@@ -1921,44 +1954,30 @@ function deadlineOf(reading: Reading) {
     : at;
 }
 
-/** Under a fail: how many attempts are left. */
-/** Where a failed reading stands: closed, and whether it can still be contested. */
+/**
+ * Where a failed reading stands: a second chance (reworked and resubmitted up
+ * to twice, within 2 hours of failing), or failed for good.
+ */
 function contestText(reading: Reading) {
   const c = reading.contest;
   if (reading.canContest && c) {
-    const until = new Date(c.until).toLocaleDateString([], {
-      day: 'numeric',
-      month: 'long',
+    const until = new Date(c.until).toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
     });
-    return `Failed: this reading is closed. You can contest it ${
-      c.attemptsLeft
-    } more ${
-      c.attemptsLeft === 1 ? 'time' : 'times'
-    } until ${until}: rework your interpretation and the judge reads it again. A pass makes it a passed reading.`;
+    return `${c.attemptsLeft} ${
+      c.attemptsLeft === 1 ? 'resubmit' : 'resubmits'
+    } left · until ${until}`;
   }
-  if (c && c.attempts >= c.maxAttempts) {
-    return `Failed: contested ${c.maxAttempts} times, the most allowed. Start a new reading.`;
-  }
-  return 'Failed: this reading is closed. Start a new reading.';
+  return c ? 'Failed for good.' : 'Closed.';
 }
 
 /** What a completed series earned, for the verdict card. */
 function completionText(series: NftSeries) {
-  if (!series.nftEligible) {
-    return hasEmblems(series)
-      ? `Your practice series is complete: you earned ${
-          series.length === 1 ? 'its emblem' : 'its emblems'
-        }. Practice emblems stay in your gallery but cannot become an NFT.`
-      : `Your practice series is complete: all ${series.length} tiles lit.`;
-  }
-  const parts = [
-    `Your ${rarityOf(
-      series.rarity,
-    ).label.toLowerCase()} series is complete: all ${series.length} tiles lit.`,
-    'You earned a butterfly emblem. Keep it in your gallery or convert it into an NFT.',
-    'Find it in Gallery.',
-  ];
-  return parts.join(' ');
+  if (!series.nftEligible) return 'Series complete.';
+  return `Series complete: a ${rarityOf(
+    series.rarity,
+  ).label.toLowerCase()} emblem.`;
 }
 
 export default JournalTab;
@@ -2049,7 +2068,11 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: '#D9C77E',
   },
-  collectorButtonText: { color: '#172016', fontSize: font(15), fontWeight: '700' },
+  collectorButtonText: {
+    color: '#172016',
+    fontSize: font(15),
+    fontWeight: '700',
+  },
   partHead: {
     minHeight: 44,
     flexDirection: 'row',
@@ -2246,7 +2269,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
   },
-  // The last hour of a reading's 12.
+  // The last 15 minutes of a reading's hour.
   dayStatusUrgent: { color: COLORS.danger },
   // Six tiles for six letters: hollow until drawn, then lit.
   tiles: {

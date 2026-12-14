@@ -21,6 +21,7 @@ import { font, hp, wp } from '@/utils/responsive';
 import { BOTTOMTABSCREN, SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { useClueStatus, useMembership, useReadings, useReminders } from '@/services/queries';
+import { WARN_BEFORE_MS } from '@/services/readingWarning';
 import {
   GUTTER,
   RowDivider,
@@ -76,7 +77,7 @@ const RecentNotifications = () => {
     navigation.navigate(SCREENS.mainTabs, { screen: BOTTOMTABSCREN.journal });
 
   const items: Item[] = [];
-  // The latest reading has entered the last hour of its 12.
+  // The latest reading has entered the last 15 minutes of its 2 hours.
   const last = clueStatus.data?.lastClue;
   const deadline = last?.deadlineAt ? Date.parse(last.deadlineAt) : NaN;
   const stillOpen =
@@ -84,14 +85,14 @@ const RecentNotifications = () => {
     !last.expired &&
     last.interpretation?.verdict !== 'pass' &&
     (!last.interpretation || (last.attemptsLeft ?? 0) > 0);
-  if (!readsNot && stillOpen && deadline - Date.now() < 60 * 60 * 1000 && deadline > Date.now()) {
+  if (!readsNot && stillOpen && deadline - Date.now() < WARN_BEFORE_MS && deadline > Date.now()) {
     items.push({
       key: `last-hour-${last.id}`,
       icon: Hourglass,
       tone: 'red',
-      title: `Less than an hour left for ${last.clue}`,
-      text: 'Complete your reading in the Journal before its 12 hours are up, or it fails.',
-      at: deadline - 60 * 60 * 1000,
+      title: `15 minutes left for ${last.clue}`,
+      text: 'Complete your reading in the Journal before its 2 hours are up, or it fails.',
+      at: deadline - WARN_BEFORE_MS,
       onPress: openJournal,
     });
   }
@@ -117,7 +118,9 @@ const RecentNotifications = () => {
       title: passed
         ? `Your interpretation of ${reading.clue} passed`
         : `Your interpretation of ${reading.clue} did not pass`,
-      text: verdict.feedback,
+      text:
+        verdict.feedback ??
+        'Papolona’s advice on it is waiting in the Journal, if you want it.',
       at: Date.parse(verdict.judgedAt),
       onPress: () => navigation.navigate(SCREENS.readingsGallery),
     });

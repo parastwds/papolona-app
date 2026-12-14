@@ -197,7 +197,7 @@ type ClueStatusData = ReturnType<typeof useClueStatus>['data'];
 function nextStep(series: NftSeries, status: ClueStatusData, now: number) {
   const last =
     status?.lastClue?.seriesId === series.id ? status.lastClue : null;
-  // Each reading must be passed within 12 hours of its draw, or the series is lost.
+  // Each reading must be passed within 2 hours of its draw, or the series is lost.
   const deadline = last?.deadlineAt ? Date.parse(last.deadlineAt) : null;
   const left =
     deadline && deadline > now ? formatDuration(deadline - now) : null;
@@ -207,7 +207,7 @@ function nextStep(series: NftSeries, status: ClueStatusData, now: number) {
       return `Interpret today’s clue in the Journal within ${left} to reveal a tile, or the series is lost.`;
     }
   }
-  return 'Your next reading is ready. Once drawn, you have 12 hours to complete it.';
+  return 'Your next reading is ready. Once drawn, you have 2 hours to complete it.';
 }
 
 export default SeriesCard;
