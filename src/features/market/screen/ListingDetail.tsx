@@ -96,7 +96,9 @@ const ListingDetail = ({ navigation, route }: Props) => {
       setSheet(null);
       setMessage('');
     } catch (error) {
-      setMessage(getErrorMessage(error, 'Could not place your bid. Please try again.'));
+      setMessage(
+        getErrorMessage(error, 'Could not place your bid. Please try again.'),
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.marketListing(id) });
     } finally {
       setBusy(false);
@@ -171,7 +173,9 @@ const ListingDetail = ({ navigation, route }: Props) => {
         ? ([
             [
               'Reference',
-              <Text style={[styles.factValue, styles.reference]}>{series.reference}</Text>,
+              <Text style={[styles.factValue, styles.reference]}>
+                {series.reference}
+              </Text>,
             ],
           ] as [string, React.ReactNode][])
         : []),
@@ -198,9 +202,17 @@ const ListingDetail = ({ navigation, route }: Props) => {
         ['Starting price', <Text style={styles.factValue}>{price}</Text>],
         [
           'Top bid',
-          <Text style={auction.highestBidCents !== null ? styles.priceValue : styles.factValue}>
+          <Text
+            style={
+              auction.highestBidCents !== null
+                ? styles.priceValue
+                : styles.factValue
+            }
+          >
             {auction.highestBidCents !== null
-              ? `${money(auction.highestBidCents)}${auction.highestBidMine ? ' (yours)' : ''}`
+              ? `${money(auction.highestBidCents)}${
+                  auction.highestBidMine ? ' (yours)' : ''
+                }`
               : 'No bids yet'}
           </Text>,
         ],
@@ -233,7 +245,11 @@ const ListingDetail = ({ navigation, route }: Props) => {
       ]);
     }
     // While bids are still coming in, the seller's share isn't known yet.
-    if (listing.mine && listing.sellerProceedsCents !== undefined && !auctioning) {
+    if (
+      listing.mine &&
+      listing.sellerProceedsCents !== undefined &&
+      !auctioning
+    ) {
       facts.push([
         open ? 'You receive' : 'You received',
         <Text style={styles.factValue}>
@@ -294,7 +310,9 @@ const ListingDetail = ({ navigation, route }: Props) => {
             <Text style={[styles.body, styles.status]}>
               {auctioning
                 ? `Papolona, as your agent, is offering your NFT to Collector members in an auction until ${
-                    auction?.collectorsUntil ? formatDate(auction.collectorsUntil) : 'it closes'
+                    auction?.collectorsUntil
+                      ? formatDate(auction.collectorsUntil)
+                      : 'it closes'
                   }: the highest bid then wins. With no bids it opens to everyone at ${price}. Papolona keeps half of the sale.`
                 : 'Your NFT is for sale to everyone. Papolona keeps half of the sale.'}
             </Text>
@@ -361,7 +379,9 @@ const ListingDetail = ({ navigation, route }: Props) => {
         {open ? (
           <AppButton
             title="Read its readings"
-            onPress={() => navigation.navigate(SCREENS.wallTile, { id: series.id })}
+            onPress={() =>
+              navigation.navigate(SCREENS.wallTile, { id: series.id })
+            }
             variant="outline"
             style={styles.secondaryButton}
             textStyle={styles.secondaryText}
@@ -374,10 +394,16 @@ const ListingDetail = ({ navigation, route }: Props) => {
         <MessageRequestSheet
           member={
             messaging
-              ? { id: listing.seller.id, name: listing.seller.name, avatarUrl: null }
+              ? {
+                  id: listing.seller.id,
+                  name: listing.seller.name,
+                  avatarUrl: null,
+                }
               : null
           }
-          initialText={`Hello ${listing.seller.name}, I'm interested in your ${rarity.label} NFT${
+          initialText={`Hello ${listing.seller.name}, I'm interested in your ${
+            rarity.label
+          } NFT${
             series.reference ? ` ${series.reference}` : ''
           } on the marketplace.`}
           onClose={() => setMessaging(false)}
@@ -411,7 +437,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
               ? ` on ${formatDate(auction.collectorsUntil)}`
               : ''}
             , the NFT is yours for your bid. It then moves to your Gallery,
-            under My NFT investments. Your bid holds its pennies; if someone
+            under My Papolona gallery. Your bid holds its pennies; if someone
             outbids you, they come back to you.
           </Text>
           <View style={styles.fee}>
@@ -461,7 +487,10 @@ const ListingDetail = ({ navigation, route }: Props) => {
             <Text style={styles.factLabel}>Price</Text>
             <Text style={styles.priceValue}>{price}</Text>
           </View>
-          <PennyBalance needed={listing.priceCents} onBuy={() => setConfirming(false)} />
+          <PennyBalance
+            needed={listing.priceCents}
+            onBuy={() => setConfirming(false)}
+          />
           {message ? <Text style={styles.error}>{message}</Text> : null}
           <AppButton
             title={`Buy for ${price}`}

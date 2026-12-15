@@ -36,7 +36,8 @@ const PLACEHOLDERS = Object.values(ARTWORKS);
 /** A key without a bundled image (e.g. a butterfly not yet added) gets a stable placeholder. */
 const placeholderFor = (key: string) => {
   let hash = 0;
-  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) % 1000003;
+  for (let i = 0; i < key.length; i += 1)
+    hash = (hash * 31 + key.charCodeAt(i)) % 1000003;
   return PLACEHOLDERS[hash % PLACEHOLDERS.length];
 };
 
@@ -53,7 +54,9 @@ export const hasEmblems = (series: { artworkKey: string }) =>
 // Every passed reading in a series earns its own butterfly emblem. The butterflies are the bundled
 // ones, cycled from the series' own artwork (so each series starts on a different one) and repeated when
 // a series has more readings than there are butterflies.
-const BUTTERFLY_KEYS = Object.keys(ARTWORKS).filter(k => k.startsWith('butterfly_'));
+const BUTTERFLY_KEYS = Object.keys(ARTWORKS).filter(k =>
+  k.startsWith('butterfly_'),
+);
 
 /** The butterfly emblem earned by reading `tileIndex` (0-based) of the series with `artworkKey`. */
 export const emblemKeyFor = (artworkKey: string, tileIndex: number): string => {
@@ -94,13 +97,13 @@ export const isEmblem = (key: string) => key.startsWith('butterfly_');
 // The width:height a butterfly emblem fills best: its wings span about 1.6 times its height.
 export const EMBLEM_ASPECT = 1.6;
 
-// Each emblem series has one tier, named for its length and shown in its colour: Triple (3) bronze,
-// Hexa (6) silver, Dozen (12) mythic red, Double Dozen (24) gold.
+// Each emblem series has one tier, named for its level and shown in its colour: Level 1 (3 readings)
+// bronze, Level 2 (6) silver, Level 3 (12) mythic red, Level 4 (24) gold.
 export const RARITY: Record<SeriesRarity, { label: string; color: string }> = {
-  common: { label: 'Triple', color: '#C8875A' },
-  epic: { label: 'Hexa', color: '#C9CED6' },
-  mythic: { label: 'Dozen', color: '#E0574D' },
-  legendary: { label: 'Double Dozen', color: '#E8C35A' },
+  common: { label: 'Level 1', color: '#C8875A' },
+  epic: { label: 'Level 2', color: '#C9CED6' },
+  mythic: { label: 'Level 3', color: '#E0574D' },
+  legendary: { label: 'Level 4', color: '#E8C35A' },
 };
 
 // Practice readings (Single, Twin) share the common rarity with Level 1 on the
@@ -112,7 +115,7 @@ const PRACTICE_NAMES: Record<number, string> = { 1: 'Single', 2: 'Twin' };
 
 /**
  * A series' tier, named for its length: Single and Twin for practice readings,
- * otherwise its rarity (Triple, Hexa, Dozen, Double Dozen) with its colour.
+ * otherwise its level (Level 1 to 4) with its colour.
  */
 export const tierOf = (series: { rarity: string; length: number }) =>
   PRACTICE_NAMES[series.length]
@@ -123,7 +126,12 @@ export const tierOf = (series: { rarity: string; length: number }) =>
 export const isPractice = (series: { length: number }) => series.length < 3;
 
 // Rarer first, for grouping a gallery.
-export const RARITY_ORDER: SeriesRarity[] = ['legendary', 'mythic', 'epic', 'common'];
+export const RARITY_ORDER: SeriesRarity[] = [
+  'legendary',
+  'mythic',
+  'epic',
+  'common',
+];
 
 /** A series' rarity, falling back to common for a tier this build doesn't know. */
 export const rarityOf = (rarity: string) =>
@@ -156,6 +164,8 @@ export const failedTilesOf = (series: {
 }) => {
   if (series.status !== 'failed') return [];
   const revealed = new Set(series.revealedTiles);
-  const first = Array.from({ length: series.length }, (_, i) => i).find(i => !revealed.has(i));
+  const first = Array.from({ length: series.length }, (_, i) => i).find(
+    i => !revealed.has(i),
+  );
   return first === undefined ? [] : [first];
 };

@@ -1,11 +1,5 @@
-import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Coins } from 'lucide-react-native';
@@ -13,13 +7,7 @@ import { Coins } from 'lucide-react-native';
 import { font, hp, wp } from '@/utils/responsive';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
-import { getErrorMessage } from '@/services/api';
-import {
-  Membership,
-  PENNIES,
-  formatPrice,
-  payCollectorFee,
-} from '@/services/session';
+import { Membership, PENNIES, formatPrice } from '@/services/session';
 
 const CREAM = '#F1EEE0';
 const GOLD = '#E8D58A';
@@ -36,22 +24,19 @@ const formatDate = (iso: string) =>
 
 type Props = {
   membership: Membership;
-  // The membership after paying the fee.
-  onUpdated: (membership: Membership) => void;
+  // Kept for the screens that pass it: nothing here changes the membership now.
+  onUpdated?: (membership: Membership) => void;
 };
 
 /**
- * What a Creator or Collector must do each period (two months) to keep their
- * membership, by when, and their wallet: a Collector pays the fee, buys a
- * member's NFT with the minimum in their wallet, or buys art worth the yearly
- * amount within 12 months; a Creator converts a series. Nothing for Explorers
- * (or provisional Creators). Everything is in Papolona pennies, bought on the
- * wallet screen.
+ * What a Creator or Collector must do to keep their membership, and their
+ * wallet. A Collector keeps a minimum balance and buys a member's NFT every
+ * month; a Creator converts a series each period. Missing it returns them to
+ * Explorer, pennies kept. Nothing for Explorers (or provisional Creators).
  */
-const MembershipTerms = ({ membership, onUpdated }: Props) => {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const [busy, setBusy] = useState<'fee' | null>(null);
-  const [message, setMessage] = useState('');
+const MembershipTerms = ({ membership }: Props) => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const standing = membership.standing;
   if (!standing?.required) return null;
 
@@ -59,23 +44,71 @@ const MembershipTerms = ({ membership, onUpdated }: Props) => {
   const money = (amountCents: number) => formatPrice({ amountCents, currency });
   const balance = membership.wallet?.balanceCents ?? standing.walletCents ?? 0;
   const isCollector = standing.type === 'collector';
-  const depositCents = isCollector
-    ? Math.max(0, (standing.minWalletCents ?? 0) - balance)
-    : standing.depositCents ?? 0;
+  const shortCents = Math.max(0, (standing.minWalletCents ?? 0) - balance);
+  const openWallet = () => navigation.navigate(SCREENS.wallet);
 
-  const payFee = async () => {
-    setBusy('fee');
-    setMessage('');
-    try {
-      onUpdated(await payCollectorFee());
-    } catch (error) {
-      setMessage(
-        getErrorMessage(error, 'That did not go through. Please try again.'),
-      );
-    } finally {
-      setBusy(null);
-    }
-  };
+  if (isCollector) {
+    return (
+      <View>
+        <Text style={styles.due}>
+          {`Keep a minimum balance of ${money(standing.minWalletCents ?? 0)}`}
+        </Text>
+        <Text style={[styles.text, !standing.met && styles.warn]}>
+          {`Every month, buy a member's NFT${
+            standing.dueBy ? ` (next by ${formatDate(standing.dueBy)})` : ''
+          }. Failure to comply forfeits the membership: you return to Explorer and keep your pennies.`}
+        </Text>
+
+        <View style={styles.wallet}>
+          <Coins size={18} color={GOLD} strokeWidth={1.6} />
+          <Text style={styles.walletText}>Your pennies</Text>
+          <Text style={styles.walletAmount}>{money(balance)}</Text>
+        </View>
+        <Text style={[styles.text, shortCents ? styles.warn : styles.ok]}>
+          {shortCents
+            ? `Add ${money(
+                shortCents,
+              )} to reach the minimum. Until then you can't buy.`
+            : 'Your wallet holds the minimum.'}
+        </Text>
+
+        <View style={styles.buttons}>
+          {shortCents ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={openWallet}
+              style={({ pressed }) => [
+                styles.button,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.buttonText}>
+                Top up your stash to the minimum balance
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={openWallet}
+            style={({ pressed }) => [
+              styles.button,
+              shortCents > 0 && styles.buttonQuiet,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text
+              style={[
+                styles.buttonText,
+                shortCents > 0 && styles.buttonTextQuiet,
+              ]}
+            >
+              Buy pennies
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View>
@@ -85,21 +118,7 @@ const MembershipTerms = ({ membership, onUpdated }: Props) => {
           : 'Review your membership'}
       </Text>
       <Text style={styles.text}>
-        {isCollector
-          ? `Every ${
-              standing.periodDays
-            } days, either pay the Collector fee (${money(
-              standing.feeCents ?? 0,
-            )}), or buy a member's NFT on the marketplace while keeping at least ${money(
-              standing.minWalletCents ?? 0,
-            )} in your wallet.${
-              standing.artYearTargetCents
-                ? ` Or buy art worth ${money(
-                    standing.artYearTargetCents,
-                  )} or more within 12 months, which covers those 12 months.`
-                : ''
-            }`
-          : `Every ${standing.periodDays} days, convert at least one completed series into an NFT.`}
+        {`Every ${standing.periodDays} days, convert at least one completed series into an NFT.`}
       </Text>
       <Text style={styles.text}>
         If the period ends without this, your membership reverts to Explorer.
@@ -111,61 +130,15 @@ const MembershipTerms = ({ membership, onUpdated }: Props) => {
         <Text style={styles.walletText}>Your pennies</Text>
         <Text style={styles.walletAmount}>{money(balance)}</Text>
       </View>
-      {isCollector && standing.artYearTargetCents ? (
-        <Text style={[styles.text, standing.artCoveredUntil && styles.ok]}>
-          {standing.artCoveredUntil
-            ? `Art bought in the last 12 months keeps you a Collector until ${formatDate(
-                standing.artCoveredUntil,
-              )}.`
-            : `Art bought in the last 12 months: ${money(
-                standing.artYearCents ?? 0,
-              )} of ${money(standing.artYearTargetCents)}.`}
-        </Text>
-      ) : null}
-      {isCollector ? (
-        <Text
-          style={[styles.text, standing.walletOk ? styles.ok : styles.warn]}
-        >
-          {standing.walletOk
-            ? 'Your wallet holds the minimum.'
-            : `Add ${money(depositCents)} to reach the minimum.`}
-        </Text>
-      ) : null}
-
       <View style={styles.buttons}>
-        {isCollector ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy !== null}
-            onPress={payFee}
-            style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-          >
-            {busy === 'fee' ? (
-              <ActivityIndicator color={ON_GOLD} />
-            ) : (
-              <Text style={styles.buttonText}>
-                Pay the Collector fee · {money(standing.feeCents ?? 0)}
-              </Text>
-            )}
-          </Pressable>
-        ) : null}
         <Pressable
           accessibilityRole="button"
-          onPress={() => navigation.navigate(SCREENS.wallet)}
-          style={({ pressed }) => [
-            styles.button,
-            isCollector && styles.buttonQuiet,
-            pressed && styles.pressed,
-          ]}
+          onPress={openWallet}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
-          <Text style={[styles.buttonText, isCollector && styles.buttonTextQuiet]}>
-            Buy pennies
-          </Text>
+          <Text style={styles.buttonText}>Buy pennies</Text>
         </Pressable>
       </View>
-      {message ? (
-        <Text style={[styles.note, styles.warn]}>{message}</Text>
-      ) : null}
     </View>
   );
 };
@@ -212,10 +185,4 @@ const styles = StyleSheet.create({
   buttonText: { color: ON_GOLD, fontSize: font(15), fontWeight: '700' },
   buttonTextQuiet: { color: GOLD },
   pressed: { opacity: 0.8 },
-  note: {
-    marginTop: hp(8),
-    color: '#979C8F',
-    fontSize: font(13),
-    textAlign: 'center',
-  },
 });

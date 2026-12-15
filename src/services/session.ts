@@ -462,6 +462,8 @@ export type Membership = {
   // Creator now starts provisional and free until the first Level 1 NFT
   // (false for someone who was a full Creator before).
   creatorStartsFree?: boolean;
+  // What Collector asks to hold in the wallet, at all times.
+  collectorMinWalletCents?: number;
   // A Collector, invited now and then to start creating.
   creatorInvite?: boolean;
   // Offering their own art as editions: full Creators and Creative Investors.
@@ -704,17 +706,11 @@ export type Standing = {
   // Creator
   lastConversionAt?: string | null;
   depositCents?: number;
-  // Collector
-  lastFeeAt?: string | null;
+  // Collector: a member's NFT every month, and at least minWalletCents kept
+  // (no spend may take them below it).
   lastPurchaseAt?: string | null;
   walletOk?: boolean;
   minWalletCents?: number;
-  feeCents?: number;
-  // Art (members' NFTs) bought in the last 12 months; reaching the target
-  // keeps a Collector until artCoveredUntil.
-  artYearCents?: number;
-  artYearTargetCents?: number;
-  artCoveredUntil?: string | null;
 };
 
 /**
@@ -729,15 +725,6 @@ export async function donate(amountCents: number) {
     method: 'POST',
     body: JSON.stringify({ amountCents }),
   });
-}
-
-/** Pays the Collector fee for the current period (demo). Resolves to the updated membership. */
-export async function payCollectorFee() {
-  const result = await authenticatedRequest<{ membership: Membership }>(
-    '/membership/collector-fee',
-    { method: 'POST', body: JSON.stringify({}) },
-  );
-  return result.membership;
 }
 
 export async function chooseMembershipType(type: MembershipTypeId) {

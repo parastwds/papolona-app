@@ -314,7 +314,7 @@ const CreativeInvestorSection = () => {
 
 const Purchases = () => (
   <ProfileSubScreen title="Membership & purchases">
-    <SubSection title="Membership">
+    <SubSection title="Membership status">
       <MembershipSection />
     </SubSection>
     <CreativeInvestorSection />

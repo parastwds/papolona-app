@@ -8,7 +8,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -56,7 +59,7 @@ const INCLUDED: { Icon: LucideIcon; title: string; text: string }[] = [
   {
     Icon: Sparkles,
     title: 'Butterfly emblems',
-    text: 'From a Triple (3) up',
+    text: 'From Level 1 (3 readings) up',
   },
   { Icon: ShieldCheck, title: 'NFT conversion', text: 'From 9,000 pennies' },
   { Icon: Store, title: 'Marketplace', text: 'Sell as an active member' },
@@ -312,7 +315,10 @@ const Membership = ({ navigation }: Props) => {
                 onPress={
                   active.stoneOrdered
                     ? undefined
-                    : () => navigation.navigate(SCREENS.packageDetail, { id: 'stone_triptych' })
+                    : () =>
+                        navigation.navigate(SCREENS.packageDetail, {
+                          id: 'stone_triptych',
+                        })
                 }
               />
               <Step
@@ -441,7 +447,10 @@ const Membership = ({ navigation }: Props) => {
         {/* Content fades into the dark at both ends instead of being cut off at a line. */}
         <View style={styles.flex}>
           <ScrollView
-            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + hp(48) }]}
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: insets.bottom + hp(48) },
+            ]}
             showsVerticalScrollIndicator={false}
           >
             {renderBody()}

@@ -105,13 +105,12 @@ const noteFor = (s: NftSeries) =>
     : undefined;
 
 /**
- * The Gallery tab, one scroll in two parts, three emblems across:
+ * The Gallery tab, three emblems across:
  * - My Papolona gallery: every butterfly emblem the member's completed series
- *   earned (practice singles and twins too, which cannot become NFTs), grouped
- *   by category under its butterfly mark.
- * - My NFT investments: the emblems the member converted into NFTs; then the
- *   NFTs bought on the marketplace and those sold, each in a row that scrolls
- *   sideways. Anyone can buy, so Bought shows before membership too.
+ *   earned (practice singles and twins too, which cannot become NFTs) and every
+ *   NFT they own, converted or bought, grouped by level, each marked NFT or
+ *   Free. Anyone can buy, so bought NFTs show before membership too.
+ * - Then art editions, and the NFTs sold, in rows that scroll sideways.
  * Above them, where the member stands on active membership. The collective
  * artwork and the marketplace are on Discover. Practice series from before
  * singles and twins earned emblems never appear. Before
@@ -147,7 +146,11 @@ const CollectTab = () => {
   const emblems = useMemo(
     () =>
       (series.data ?? []).filter(
-        s => s.status === 'completed' && hasEmblems(s) && !s.acquired,
+        // Earned, or an NFT bought from someone else: every NFT lives here.
+        s =>
+          s.status === 'completed' &&
+          hasEmblems(s) &&
+          (!s.acquired || isNft(s)),
       ),
     [series.data],
   );
@@ -163,7 +166,8 @@ const CollectTab = () => {
   const [detail, setDetail] = useState<NftDetail | null>(null);
   const openDetail = (d: NftDetail) => {
     setDetail(null);
-    if (d.kind === 'sold') navigation.navigate(SCREENS.listing, { id: d.listing.id });
+    if (d.kind === 'sold')
+      navigation.navigate(SCREENS.listing, { id: d.listing.id });
     else navigation.navigate(SCREENS.seriesDetail, { seriesId: d.series.id });
   };
   // Rarest first, each rarity under its butterfly mark; practice readings
@@ -182,17 +186,8 @@ const CollectTab = () => {
       ].filter(g => g.items.length > 0),
     [emblems],
   );
-  const nfts = useMemo(
-    () =>
-      (series.data ?? []).filter(
-        s => s.status === 'completed' && s.nftEligible && isNft(s),
-      ),
-    [series.data],
-  );
-  const converted = nfts.filter(s => !s.acquired);
   // A Collector (not a Creative Investor): no readings, so no own emblems to show.
   const collectorOnly = membership.data?.canRead === false;
-  const bought = nfts.filter(s => s.acquired);
 
   // Pull to refresh: the member's series.
   const queryClient = useQueryClient();
@@ -223,11 +218,13 @@ const CollectTab = () => {
         length={item.length}
         width={tileWidth}
         nft={nft}
+        // Level 1 and up: whether it is still free or converted into an NFT.
+        caption={isPractice(item) ? undefined : nft ? 'NFT' : 'Free'}
         note={noteFor(item)}
         subnote={nft ? item.reference ?? undefined : undefined}
-        accessibilityLabel={`${tierOf(item).label} ${
-          nft ? 'NFT' : 'emblem'
-        }, ${item.length} readings${item.listing ? ', for sale' : ''}${
+        accessibilityLabel={`${tierOf(item).label} ${nft ? 'NFT' : 'emblem'}, ${
+          item.length
+        } readings${item.listing ? ', for sale' : ''}${
           item.acquired ? ', bought' : ''
         }${item.reference ? `, reference ${item.reference}` : ''}. Open.`}
         onPress={() =>
@@ -304,17 +301,23 @@ const CollectTab = () => {
       );
     }
     if (groups.length === 0) {
-      return (
-        <Text style={styles.body}>
-          No emblems yet.
-        </Text>
-      );
+      return <Text style={styles.body}>No emblems yet.</Text>;
     }
     return groups.map(({ key, rarity, items }) => (
       <View key={key} style={styles.group}>
         <View style={styles.groupTitle}>
           {rarity ? (
-            <RarityMark rarity={rarity} size={14} showLabel />
+            <View style={styles.levelTitle}>
+              <RarityMark rarity={rarity} size={14} />
+              <Text
+                style={[
+                  styles.practiceLabel,
+                  { color: rarityOf(rarity).color },
+                ]}
+              >
+                {`Papolona ${rarityOf(rarity).label.toLowerCase()}`}
+              </Text>
+            </View>
           ) : (
             <Text style={[styles.practiceLabel, { color: PRACTICE.color }]}>
               {PRACTICE.label}
@@ -325,18 +328,6 @@ const CollectTab = () => {
         <View style={styles.grid}>{items.map(ownTile)}</View>
       </View>
     ));
-  };
-
-  const renderNfts = () => {
-    if (series.isPending || series.isError) return null;
-    if (converted.length === 0) {
-      return (
-        <Text style={styles.body}>
-          No NFTs yet.
-        </Text>
-      );
-    }
-    return <View style={styles.grid}>{converted.map(ownTile)}</View>;
   };
 
   // A row of tiles that scrolls sideways, edge to edge.
@@ -351,15 +342,6 @@ const CollectTab = () => {
     </ScrollView>
   );
 
-  const renderBought = () =>
-    bought.length > 0 ? (
-      <>
-        <View style={styles.sectionGap} />
-        <SectionTitle title="Bought" count={bought.length} />
-        {renderRow(bought.map(ownTile))}
-      </>
-    ) : null;
-
   // A full Creator's own art for editions, with a tile to offer a new one.
   const renderMyArt = () =>
     isFullCreator || ownArt.length ? (
@@ -372,7 +354,11 @@ const CollectTab = () => {
               key={a.id}
               artwork={a}
               width={tileWidth}
-              note={a.status === 'withdrawn' ? 'Withdrawn' : `${a.editionsSold} of ${a.editionSize} sold`}
+              note={
+                a.status === 'withdrawn'
+                  ? 'Withdrawn'
+                  : `${a.editionsSold} of ${a.editionSize} sold`
+              }
               onPress={() => navigation.navigate(SCREENS.artwork, { id: a.id })}
             />
           ))}
@@ -381,7 +367,11 @@ const CollectTab = () => {
               accessibilityRole="button"
               accessibilityLabel="Offer a new artwork as an edition"
               onPress={() => navigation.navigate(SCREENS.artworkCreate)}
-              style={({ pressed }) => [styles.addArt, { width: tileWidth, height: tileWidth }, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.addArt,
+                { width: tileWidth, height: tileWidth },
+                pressed && styles.pressed,
+              ]}
             >
               <ImagePlus size={26} color={GOLD} strokeWidth={1.5} />
               <Text style={styles.addArtText}>Offer your art</Text>
@@ -404,7 +394,9 @@ const CollectTab = () => {
               artwork={e.artwork}
               width={tileWidth}
               note={`No. ${e.number} of ${e.artwork.editionSize}`}
-              onPress={() => navigation.navigate(SCREENS.artwork, { id: e.artwork.id })}
+              onPress={() =>
+                navigation.navigate(SCREENS.artwork, { id: e.artwork.id })
+              }
             />
           )),
         )}
@@ -436,8 +428,6 @@ const CollectTab = () => {
             {renderGallery()}
             <View style={styles.sectionGap} />
             {renderLocked()}
-            {/* Bought on the marketplace before membership. */}
-            {renderBought()}
             {renderBoughtArt()}
           </>
         ) : (
@@ -451,18 +441,14 @@ const CollectTab = () => {
             {/* Collectors don't read: their own emblems and NFTs show only if they have some from before. */}
             {collectorOnly && emblems.length === 0 ? null : (
               <>
-                <SectionTitle title="My Papolona gallery" count={emblems.length} />
+                <SectionTitle
+                  title="My Papolona gallery"
+                  count={emblems.length}
+                />
                 {renderGallery()}
                 <View style={styles.sectionGap} />
               </>
             )}
-            {collectorOnly && converted.length === 0 ? null : (
-              <>
-                <SectionTitle title="My NFT investments" count={converted.length} />
-                {renderNfts()}
-              </>
-            )}
-            {renderBought()}
             {renderMyArt()}
             {renderBoughtArt()}
             {unfinishedCount > 0 && membership.data?.canRead !== false ? (
@@ -470,7 +456,10 @@ const CollectTab = () => {
                 accessibilityRole="button"
                 accessibilityLabel={`${unfinishedCount} unfinished series are in your Journal. Open the Journal.`}
                 onPress={() => navigation.navigate(BOTTOMTABSCREN.journal)}
-                style={({ pressed }) => [styles.noteCard, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.noteCard,
+                  pressed && styles.pressed,
+                ]}
               >
                 <Text style={styles.noteTitle}>
                   {`${unfinishedCount} unfinished ${
@@ -480,8 +469,8 @@ const CollectTab = () => {
                 <Text style={styles.noteBody}>
                   Only completed series show here. A series left unfinished, or
                   stopped by a failed reading, keeps its emblems in the Journal,
-                  with a placeholder where the failed reading would be. It cannot
-                  become an NFT.
+                  with a placeholder where the failed reading would be. It
+                  cannot become an NFT.
                 </Text>
                 <Text style={styles.noteLink}>Open the Journal</Text>
               </Pressable>
@@ -516,6 +505,7 @@ const CREAM = '#F1EEE0';
 const MUTED = '#B4B8AB';
 
 const styles = StyleSheet.create({
+  levelTitle: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   headerTitle: {
     color: CREAM,
     fontFamily: 'serif',
@@ -582,7 +572,12 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: 'rgba(232, 213, 138, 0.45)',
   },
-  addArtText: { color: GOLD, fontSize: font(13), fontWeight: '600', textAlign: 'center' },
+  addArtText: {
+    color: GOLD,
+    fontSize: font(13),
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   noteCard: {
     marginTop: hp(28),
     padding: 14,

@@ -110,7 +110,7 @@ const MembershipPicker = ({
     mode === 'join'
       ? `Join as ${title}`
       : unchanged
-      ? 'Your current membership'
+      ? 'Change membership status'
       : `${current ? 'Switch to' : 'Choose'} ${title}`;
   // What the button adds after the name.
   const buttonPrice = provisional ? 'Free' : membershipPrice(choice);
@@ -127,7 +127,10 @@ const MembershipPicker = ({
         )}) is charged in pennies now.`
       : !paid
       ? choice.id === 'collector'
-        ? 'No monthly price: keep Collector by meeting one of the terms above.'
+        ? `No monthly price. Collector needs ${formatPrice({
+            amountCents: membership.collectorMinWalletCents ?? 0,
+            currency: 'PNY',
+          })} in your wallet, kept at all times. Miss the monthly NFT and you return to Explorer, keeping your pennies.`
         : 'Free: no monthly price and no terms to meet.'
       : mode === 'change' && !unchanged
       ? `Switching charges the first month (${membershipPrice(
