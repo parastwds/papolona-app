@@ -130,7 +130,11 @@ const MembershipPicker = ({
         ? `No monthly price. Collector needs ${formatPrice({
             amountCents: membership.collectorMinWalletCents ?? 0,
             currency: 'PNY',
-          })} in your wallet, kept at all times. Miss the monthly NFT and you return to Explorer, keeping your pennies.`
+          })} in your wallet, kept at all times. Miss the monthly NFT and Papolona buys one for you at its starting price; if your pennies can't cover it, they go to Papolona as a donation and you return to Explorer.${
+            membership.collectorLapsed
+              ? ' You lost Collector before: rejoining also buys you one NFT now, at its auction starting price.'
+              : ''
+          }`
         : 'Free: no monthly price and no terms to meet.'
       : mode === 'change' && !unchanged
       ? `Switching charges the first month (${membershipPrice(

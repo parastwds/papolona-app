@@ -94,12 +94,25 @@ const MembershipSection = () => {
   if (current && !changing) {
     return (
       <View>
+        {data.allocated ? (
+          <Text style={[subText.rowDescription, styles.lead]}>
+            {`You had not bought a member's NFT this month, so Papolona bought one for you at its starting price, ${data.allocated.priceCents.toLocaleString(
+              'en-US',
+            )} pennies. It is in your Gallery.`}
+          </Text>
+        ) : null}
         {data.demotedFrom ? (
           <Text style={[subText.rowDescription, styles.lead]}>
             {`Your ${
               data.membershipTypes?.find(t => t.id === data.demotedFrom)
                 ?.title ?? data.demotedFrom
-            } membership has ended: its terms were not met in the last period. You can choose it again at any time.`}
+            } membership has ended: its terms were not met in the last period.${
+              data.forfeitedCents
+                ? ` Your ${data.forfeitedCents.toLocaleString(
+                    'en-US',
+                  )} pennies went to Papolona as a donation.`
+                : ''
+            } You can choose it again at any time.`}
           </Text>
         ) : null}
         <View style={[styles.box, styles.row]}>

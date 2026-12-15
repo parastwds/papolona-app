@@ -218,7 +218,13 @@ const Membership = ({ navigation }: Props) => {
             ? `Your ${
                 d.membershipTypes?.find(t => t.id === d.demotedFrom)?.title ??
                 d.demotedFrom
-              } membership has ended: its terms were not met in the last period. You are an Explorer again, and can review your membership at any time.`
+              } membership has ended: its terms were not met in the last period.${
+                d.forfeitedCents
+                  ? ` Your ${d.forfeitedCents.toLocaleString(
+                      'en-US',
+                    )} pennies went to Papolona as a donation.`
+                  : ''
+              } You are an Explorer again, and can review your membership at any time.`
             : d.memberSince
             ? `Member since ${formatDate(d.memberSince)}`
             : undefined,

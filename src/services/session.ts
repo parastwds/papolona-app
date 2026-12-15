@@ -455,6 +455,16 @@ export type Membership = {
   standing?: Standing;
   // Set once, when the member was just moved back to Explorer: the membership they lost.
   demotedFrom?: MembershipTypeId | null;
+  // Set once, as the Collector terms say: an NFT just bought for them, or the
+  // pennies they just forfeited with the membership.
+  allocated?: {
+    listingId: string;
+    seriesId: string;
+    priceCents: number;
+  } | null;
+  forfeitedCents?: number;
+  // Lost Collector before: rejoining buys one NFT at once, at its starting price.
+  collectorLapsed?: boolean;
   // The user's Papolona pennies (currency PNY).
   wallet?: { balanceCents: number; currency: string };
   // 'provisional' until a Creator's first Level 1 conversion, then 'full'; null otherwise.
@@ -710,6 +720,8 @@ export type Standing = {
   // (no spend may take them below it).
   lastPurchaseAt?: string | null;
   walletOk?: boolean;
+  // Past the deadline with nothing in the Collectors' auction: it waits.
+  awaitingListing?: boolean;
   minWalletCents?: number;
 };
 

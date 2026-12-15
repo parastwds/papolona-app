@@ -54,9 +54,13 @@ const MembershipTerms = ({ membership }: Props) => {
           {`Keep a minimum balance of ${money(standing.minWalletCents ?? 0)}`}
         </Text>
         <Text style={[styles.text, !standing.met && styles.warn]}>
-          {`Every month, buy a member's NFT${
-            standing.dueBy ? ` (next by ${formatDate(standing.dueBy)})` : ''
-          }. Failure to comply forfeits the membership: you return to Explorer and keep your pennies.`}
+          {standing.awaitingListing
+            ? `Your month ended on ${formatDate(
+                standing.dueBy ?? '',
+              )}, but no NFT is in the Collectors’ auction: your deadline waits until one is.`
+            : `Every month, buy a member's NFT${
+                standing.dueBy ? ` (next by ${formatDate(standing.dueBy)})` : ''
+              }. If you don't, Papolona buys one for you at its auction starting price. If your pennies can't cover it while keeping the minimum, they go to Papolona as a donation and you return to Explorer.`}
         </Text>
 
         <View style={styles.wallet}>
@@ -82,9 +86,7 @@ const MembershipTerms = ({ membership }: Props) => {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.buttonText}>
-                Top up your stash to the minimum balance
-              </Text>
+              <Text style={styles.buttonText}>Top up</Text>
             </Pressable>
           ) : null}
           <Pressable
