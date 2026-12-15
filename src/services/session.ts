@@ -939,6 +939,15 @@ export type NftSeries = {
     createdAt: string;
     // When its Collectors' auction closes; null for listings from before auctions.
     collectorsUntil?: string | null;
+    // A Dutch auction: where its price started, and the floor it drops to.
+    startPriceCents?: number | null;
+    floorPriceCents?: number | null;
+  } | null;
+  // Selling it in a Dutch auction: the suggested starting price, and the floor.
+  auctionPrices?: {
+    suggestedStartCents: number;
+    floorCents: number;
+    currency: string;
   } | null;
 };
 
@@ -1132,14 +1141,24 @@ export type Listing = {
 };
 
 export type ListingAuction = {
-  // 'collectors': Collectors bid until collectorsUntil; 'open': anyone can buy it at its price.
+  // 'dutch': a Dutch auction (the price drops until a Collector buys); 'bids':
+  // the ascending auctions of listings from before.
+  kind?: 'dutch' | 'bids';
+  // 'collectors': Collectors only until collectorsUntil; 'open': anyone can buy it at its price.
   phase: 'collectors' | 'open';
   collectorsUntil: string | null;
+  // Dutch: where the price starts and the floor it drops to, its price now,
+  // and the next drop (null once at the floor).
+  startPriceCents?: number;
+  floorPriceCents?: number | null;
+  currentPriceCents?: number;
+  nextDropAt?: string | null;
+  nextPriceCents?: number | null;
   bidCount: number;
-  highestBidCents: number | null;
+  highestBidCents?: number | null;
   // The least the next bid may be: the starting price, or 5% over the highest bid.
-  minNextBidCents: number;
-  highestBidMine: boolean;
+  minNextBidCents?: number;
+  highestBidMine?: boolean;
   // Who leads the auction (seller only).
   highestBidder?: { id: string; name: string };
   canBid: boolean;

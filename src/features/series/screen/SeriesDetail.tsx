@@ -407,9 +407,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
               : item.listing
               ? item.listing.collectorsUntil &&
                 new Date(item.listing.collectorsUntil) > new Date()
-                ? `In the Collectors’ auction from ${usd(
+                ? `In the Collectors’ auction at ${usd(
                     item.listing.priceCents,
-                  )}, until ${new Date(
+                  )} now, until ${new Date(
                     item.listing.collectorsUntil,
                   ).toLocaleDateString([], { day: 'numeric', month: 'long' })}`
                 : `For sale in Discover at ${usd(item.listing.priceCents)}`
@@ -428,10 +428,11 @@ const SeriesDetail = ({ navigation, route }: Props) => {
               : item.listing
               ? () => openSheet('withdraw')
               : () => {
-                  // Starts at Papolona's recommended minimum for the level.
+                  // The Dutch auction's suggested start: four times the conversion price.
                   const suggested =
-                    item.suggestedResalePrice ?? item.conversionPrice;
-                  setPriceText(suggested ? String(suggested.amountCents) : '');
+                    item.auctionPrices?.suggestedStartCents ??
+                    item.suggestedResalePrice?.amountCents;
+                  setPriceText(suggested ? String(suggested) : '');
                   openSheet('sell');
                 }
           }
@@ -682,9 +683,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
     const proceeds = cents
       ? usd(cents - Math.round((cents * MARKET_FEE_PERCENT) / 100))
       : null;
-    // The price is negotiable, but not below Papolona's suggested minimum.
-    const minimum = item.suggestedResalePrice?.amountCents ?? null;
-    const belowMinimum = cents !== null && minimum !== null && cents < minimum;
+    // The auction starts where the seller chooses, never below the floor it drops to.
+    const floor = item.auctionPrices?.floorCents ?? null;
+    const belowMinimum = cents !== null && floor !== null && cents < floor;
     return (
       <>
         <Text accessibilityRole="header" style={styles.sheetTitle}>
@@ -692,22 +693,23 @@ const SeriesDetail = ({ navigation, route }: Props) => {
         </Text>
         <Text style={styles.sheetText}>
           It becomes public on To The Moon And Back. Papolona, as your agent,
-          first offers it to Collector members in an auction for 30 days:
-          Collectors bid from your starting price, and the highest bid wins when
-          the auction closes. If nobody bids, it opens to everyone in Papolona
-          at your price. Papolona shares the sale with you equally: it keeps{' '}
+          first offers it to Collector members in a Dutch auction for 7 days:
+          the price starts at yours and drops every 10 minutes
+          {floor ? ` to ${usd(floor)}` : ''}, and the first Collector to buy
+          pays the price of that moment. Unsold, it stays for sale to everyone
+          at that floor. Papolona shares the sale with you equally: it keeps{' '}
           {MARKET_FEE_PERCENT}%, reinvested in the ecosystem.
         </Text>
-        {item.suggestedResalePrice ? (
+        {item.auctionPrices ? (
           <Text
             style={[
               styles.sheetText,
               belowMinimum ? styles.belowMinimum : styles.suggested,
             ]}
           >
-            Papolona’s suggested minimum for this level is{' '}
-            {usd(item.suggestedResalePrice.amountCents)}. You can negotiate the
-            price, provided it is no lower.
+            Papolona suggests starting at{' '}
+            {usd(item.auctionPrices.suggestedStartCents)}, and at least{' '}
+            {usd(item.auctionPrices.floorCents)}.
           </Text>
         ) : null}
         <View style={styles.priceField}>
@@ -724,8 +726,14 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           <Text style={styles.currency}>pennies</Text>
         </View>
         <View style={styles.fee}>
-          <Text style={styles.factLabel}>You receive at least</Text>
-          <Text style={styles.feeValue}>{proceeds ?? '—'}</Text>
+          <Text style={styles.factLabel}>You receive</Text>
+          <Text style={styles.feeValue}>
+            {floor && cents
+              ? `${usd(
+                  floor - Math.round((floor * MARKET_FEE_PERCENT) / 100),
+                )} to ${proceeds}`
+              : proceeds ?? '—'}
+          </Text>
         </View>
         {errorNote}
         <AppButton
@@ -748,8 +756,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
       </Text>
       <Text style={styles.sheetText}>
         It leaves the marketplace and stays yours, still on the collective
-        artwork. You can sell it again later. Once Collectors have bid on it, it
-        stays in the auction until it closes.
+        artwork. You can sell it again later.
       </Text>
       {errorNote}
       <AppButton

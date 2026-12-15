@@ -15,7 +15,11 @@ import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
 import { useAdoptionList, useMarket, useMembership } from '@/services/queries';
-import { formatPrice, type AdoptionItem, type Listing } from '@/services/session';
+import {
+  formatPrice,
+  type AdoptionItem,
+  type Listing,
+} from '@/services/session';
 import ScreenHeader, { GOLD } from '@/features/artwork/component/ScreenHeader';
 import { tierOf } from '@/features/series/artworks';
 import EmblemTile, {
@@ -63,7 +67,10 @@ const auctionTimeLeftShort = (l: Listing) => {
  */
 export const listingNote = (l: Listing) => {
   if (!inAuction(l) || !l.auction) return listingPrice(l);
-  return l.auction.highestBidCents !== null
+  // A Dutch auction: its price now, dropping.
+  if (l.auction.kind === 'dutch')
+    return `Now ${l.priceCents.toLocaleString('en')}`;
+  return l.auction.highestBidCents != null
     ? `Top bid ${l.auction.highestBidCents.toLocaleString('en')}`
     : `Bid ${l.priceCents.toLocaleString('en')}`;
 };
@@ -106,12 +113,18 @@ const Marketplace = ({ navigation }: Props) => {
       length={item.series.length}
       width={size}
       owner={item.maker?.name}
-      note={item.series.conversionPrice ? formatPrice(item.series.conversionPrice) : undefined}
+      note={
+        item.series.conversionPrice
+          ? formatPrice(item.series.conversionPrice)
+          : undefined
+      }
       subnote="Open to adoption"
       accessibilityLabel={`${tierOf(item.series).label} series by ${
         item.maker?.name ?? 'a member'
       }, open to adoption for its conversion fee. Open.`}
-      onPress={() => navigation.navigate(SCREENS.adoption, { seriesId: item.series.id })}
+      onPress={() =>
+        navigation.navigate(SCREENS.adoption, { seriesId: item.series.id })
+      }
     />
   );
 
@@ -129,7 +142,9 @@ const Marketplace = ({ navigation }: Props) => {
         accessibilityLabel={`${tierOf(item.series).label} NFT by ${
           item.seller.name
         }, ${listingNote(item)}${
-          inAuction(item) ? `, Collectors’ auction, ${auctionTimeLeft(item)}` : ''
+          inAuction(item)
+            ? `, Collectors’ auction, ${auctionTimeLeft(item)}`
+            : ''
         }. Open.`}
         onPress={() => navigation.navigate(SCREENS.listing, { id: item.id })}
       />
@@ -178,7 +193,11 @@ const Marketplace = ({ navigation }: Props) => {
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                   Auction
                 </Text>
-                <Text style={styles.text}>Highest bid wins.</Text>
+                <Text style={styles.text}>
+                  {auctions.some(l => l.auction?.kind !== 'dutch')
+                    ? 'Prices drop until a Collector buys; older listings take bids.'
+                    : 'Prices drop until a Collector buys.'}
+                </Text>
                 {auctionRows.map((row, i) => (
                   <View key={i} style={[styles.row, styles.adoptRow]}>
                     {row.map(renderListing)}
@@ -189,11 +208,13 @@ const Marketplace = ({ navigation }: Props) => {
             <Text accessibilityRole="header" style={styles.sectionTitle}>
               NFTs for sale
             </Text>
-            {buyNow.length === 0
-              ? auctions.length > 0
-                ? <Text style={[styles.text, styles.empty]}>None right now.</Text>
-                : renderEmpty()
-              : null}
+            {buyNow.length === 0 ? (
+              auctions.length > 0 ? (
+                <Text style={[styles.text, styles.empty]}>None right now.</Text>
+              ) : (
+                renderEmpty()
+              )
+            ) : null}
           </View>
         }
         // Under the NFTs: the more that load, the packages follow them.

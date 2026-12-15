@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -48,6 +48,10 @@ const formatDate = (iso: string) =>
     year: 'numeric',
   });
 
+// "14:30": when the next Dutch-auction drop comes.
+const formatTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 /** Whole pennies typed in the bid field ("12,500" → 12500), or null. */
 const parsePennies = (text: string) => {
   const n = Number(text.replace(/[,\s]/g, ''));
@@ -67,6 +71,23 @@ const ListingDetail = ({ navigation, route }: Props) => {
   const { id } = route.params;
   const queryClient = useQueryClient();
   const query = useListing(id);
+  // A Dutch auction's price drops every few minutes: fetch it again when it does.
+  const nextDropAt = query.data?.auction?.nextDropAt ?? null;
+  useEffect(() => {
+    if (!nextDropAt) return;
+    const wait = Math.max(
+      1000,
+      new Date(nextDropAt).getTime() - Date.now() + 1000,
+    );
+    const timer = setTimeout(
+      () =>
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.marketListing(id),
+        }),
+      wait,
+    );
+    return () => clearTimeout(timer);
+  }, [nextDropAt, id, queryClient]);
   const [zoomed, setZoomed] = useState(false);
   // Writing to the seller: a message request.
   const [messaging, setMessaging] = useState(false);
@@ -164,9 +185,11 @@ const ListingDetail = ({ navigation, route }: Props) => {
     const open = listing.status === 'active';
     const auction = listing.auction;
     const auctioning = inAuction(listing);
+    // A Dutch auction (listings from before were ascending: bids).
+    const isDutch = auction?.kind === 'dutch';
     const money = (cents: number) =>
       listingPrice({ priceCents: cents, currency: listing.currency });
-    const minBid = auction ? money(auction.minNextBidCents) : price;
+    const minBid = auction ? money(auction.minNextBidCents ?? 0) : price;
 
     const facts: [string, React.ReactNode][] = [
       ...(series.reference
@@ -196,7 +219,40 @@ const ListingDetail = ({ navigation, route }: Props) => {
         </Text>,
       ],
     ];
-    if (auctioning && auction) {
+    if (auctioning && auction && isDutch) {
+      // During the Dutch auction: its price now, the next drop, where it started, its floor, when it ends.
+      facts.push(['Price now', <Text style={styles.priceValue}>{price}</Text>]);
+      if (auction.nextDropAt && auction.nextPriceCents != null) {
+        facts.push([
+          'Next drop',
+          <Text style={styles.factValue}>
+            {money(auction.nextPriceCents)} at {formatTime(auction.nextDropAt)}
+          </Text>,
+        ]);
+      }
+      facts.push(
+        [
+          'Started at',
+          <Text style={styles.factValue}>
+            {money(auction.startPriceCents ?? 0)}
+          </Text>,
+        ],
+        [
+          'Floor',
+          <Text style={styles.factValue}>
+            {money(auction.floorPriceCents ?? 0)}
+          </Text>,
+        ],
+      );
+      if (auction.collectorsUntil) {
+        facts.push([
+          'Ends',
+          <Text style={styles.factValue}>
+            {formatDate(auction.collectorsUntil)} · {auctionTimeLeft(listing)}
+          </Text>,
+        ]);
+      }
+    } else if (auctioning && auction) {
       // During the Collectors' auction: the starting price, the bids and when it closes.
       facts.push(
         ['Starting price', <Text style={styles.factValue}>{price}</Text>],
@@ -204,12 +260,12 @@ const ListingDetail = ({ navigation, route }: Props) => {
           'Top bid',
           <Text
             style={
-              auction.highestBidCents !== null
+              auction.highestBidCents != null
                 ? styles.priceValue
                 : styles.factValue
             }
           >
-            {auction.highestBidCents !== null
+            {auction.highestBidCents != null
               ? `${money(auction.highestBidCents)}${
                   auction.highestBidMine ? ' (yours)' : ''
                 }`
@@ -244,7 +300,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
         <Text style={styles.factValue}>{listing.buyer.name}</Text>,
       ]);
     }
-    // While bids are still coming in, the seller's share isn't known yet.
+    // While the auction runs, the seller's share isn't known yet.
     if (
       listing.mine &&
       listing.sellerProceedsCents !== undefined &&
@@ -308,7 +364,19 @@ const ListingDetail = ({ navigation, route }: Props) => {
         ) : listing.mine ? (
           <>
             <Text style={[styles.body, styles.status]}>
-              {auctioning
+              {auctioning && isDutch
+                ? `Papolona, as your agent, is offering your NFT to Collector members in a Dutch auction until ${
+                    auction?.collectorsUntil
+                      ? formatDate(auction.collectorsUntil)
+                      : 'it ends'
+                  }: its price drops every 10 minutes from ${money(
+                    auction?.startPriceCents ?? 0,
+                  )} to ${money(
+                    auction?.floorPriceCents ?? 0,
+                  )}, and the first Collector to buy pays the price of that moment. Unsold, it stays for sale to everyone at ${money(
+                    auction?.floorPriceCents ?? 0,
+                  )}. Papolona keeps half of the sale.`
+                : auctioning
                 ? `Papolona, as your agent, is offering your NFT to Collector members in an auction until ${
                     auction?.collectorsUntil
                       ? formatDate(auction.collectorsUntil)
@@ -332,7 +400,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
               />
             )}
           </>
-        ) : auctioning ? (
+        ) : auctioning && !isDutch ? (
           <>
             <Text style={[styles.body, styles.status]}>
               {auction?.highestBidMine
@@ -344,7 +412,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
                 title={`Bid ${minBid} or more`}
                 onPress={() => {
                   setMessage('');
-                  setBidText(String(auction.minNextBidCents));
+                  setBidText(String(auction.minNextBidCents ?? ''));
                   setSheet('bid');
                 }}
                 variant="primary"
@@ -354,16 +422,25 @@ const ListingDetail = ({ navigation, route }: Props) => {
             ) : null}
           </>
         ) : auction && !auction.canBuy ? null : (
-          <AppButton
-            title={`Buy for ${price}`}
-            onPress={() => {
-              setMessage('');
-              setConfirming(true);
-            }}
-            variant="primary"
-            style={styles.button}
-            textStyle={styles.buttonText}
-          />
+          <>
+            {auctioning && isDutch ? (
+              <Text style={[styles.body, styles.status]}>
+                Dutch auction for Collectors: the price drops every 10 minutes,
+                and the first Collector to buy gets it at the price of that
+                moment.
+              </Text>
+            ) : null}
+            <AppButton
+              title={`Buy ${auctioning ? 'now ' : ''}for ${price}`}
+              onPress={() => {
+                setMessage('');
+                setConfirming(true);
+              }}
+              variant="primary"
+              style={styles.button}
+              textStyle={styles.buttonText}
+            />
+          </>
         )}
         {/* A buyer can write to the NFT's owner: a message request they accept or decline. */}
         {open && !listing.mine ? (
@@ -480,11 +557,16 @@ const ListingDetail = ({ navigation, route }: Props) => {
             Buy this {rarity.label}?
           </Text>
           <Text style={styles.sheetText}>
-            It becomes yours and moves to your Gallery, under My NFT
-            investments. You can sell it again later as an active member.
+            It becomes yours and moves to your Gallery, under My Papolona
+            gallery. You can sell it again later as an active member.
+            {auctioning && isDutch
+              ? ' You pay the price at the moment you buy: if it drops before then, you pay less.'
+              : ''}
           </Text>
           <View style={styles.fee}>
-            <Text style={styles.factLabel}>Price</Text>
+            <Text style={styles.factLabel}>
+              {auctioning && isDutch ? 'Price now' : 'Price'}
+            </Text>
             <Text style={styles.priceValue}>{price}</Text>
           </View>
           <PennyBalance
