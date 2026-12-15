@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
   ImageBackground,
   Keyboard,
   KeyboardAvoidingView,
@@ -75,7 +74,7 @@ import MonthTile from '../component/MonthTile';
 import AppBottomModal from '@/components/AppBottomModal';
 import ReadingRating from '../component/ReadingRating';
 import ReadingTimeLeft from '../component/ReadingTimeLeft';
-import CluePrompt, { promptsLeftText } from '../component/CluePrompt';
+import CluePrompt from '../component/CluePrompt';
 import { probationCompact } from '@/features/home/probation';
 import { PENDING_ID_PREFIX, useJournalCache } from '../journalCache';
 import { JournalDay, dayTitle, formatTime, groupByDay } from '../journalDays';
@@ -531,35 +530,6 @@ ${text}`
     openComposer('text');
   };
 
-  // The count of prompts left pops into the interpretation field for a moment
-  // when a clue waits for its interpretation: best to work without them.
-  const promptFlash = useRef(new Animated.Value(0)).current;
-  const [promptFlashOn, setPromptFlashOn] = useState(false);
-  const flashedForRef = useRef<string | null>(null);
-  // Only once the clue modal is closed, so the field is in view.
-  const awaitingId =
-    awaitingInterpretation && clue === null ? shownReading?.id ?? null : null;
-  useEffect(() => {
-    if (!awaitingId || !prompts || flashedForRef.current === awaitingId) return;
-    flashedForRef.current = awaitingId;
-    setPromptFlashOn(true);
-    const run = Animated.sequence([
-      Animated.timing(promptFlash, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.delay(4000),
-      Animated.timing(promptFlash, {
-        toValue: 0,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-    ]);
-    run.start(({ finished }) => finished && setPromptFlashOn(false));
-    return () => run.stop();
-  }, [awaitingId, prompts, promptFlash]);
-
   // Puts an updated reading into the cached status.
   const cacheLastClue = (reading: Reading) =>
     queryClient.setQueryData<ClueStatus>(
@@ -882,19 +852,6 @@ ${text}`
           textAlignVertical="top"
           style={styles.input}
         />
-        {awaitingInterpretation && promptFlashOn && prompts ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.promptFlash, { opacity: promptFlash }]}
-          >
-            <Text style={styles.promptFlashText}>
-              {promptsLeftText(prompts, wallet.data?.prices.cluePrompt)}
-            </Text>
-            <Text style={styles.promptFlashHint}>
-              Best to work without them. Tap your clue if you need one.
-            </Text>
-          </Animated.View>
-        ) : null}
         {/* Only near the limit: notes can otherwise be any length. */}
         {draft.length > MAX_ENTRY_LENGTH * 0.9 && (
           <Text style={styles.counter}>
@@ -1303,6 +1260,9 @@ ${text}`
     const limit = clueStatus.data?.limit;
     const limitReached = !!limit && limit.remaining <= 0 && !!limit.nextAt;
     const canDraw = !isGeneratingClue && !limitReached;
+    const needsQuestionnaire =
+      probation.data?.status === 'probation' &&
+      probation.data.stage === 'questionnaire';
     return (
       <View>
         {renderDayHead(null)}
@@ -1348,25 +1308,49 @@ ${text}`
               style={[styles.input, styles.questionInput]}
             />
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Start: get your clue string"
-            accessibilityState={{ busy: isGeneratingClue, disabled: !canDraw }}
-            disabled={!canDraw}
-            onPress={generateClue}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              styles.drawButton,
-              !canDraw && styles.buttonDisabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            {isGeneratingClue ? (
-              <ActivityIndicator size="small" color={COLORS.onGold} />
-            ) : (
-              <Text style={styles.primaryButtonText}>START</Text>
-            )}
-          </Pressable>
+          {/* An apprentice whose Singles and Twins are done answers the questionnaire first. */}
+          {needsQuestionnaire ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.navigate(SCREENS.questionnaire, {
+                  afterPractice: true,
+                })
+              }
+              style={({ pressed }) => [
+                styles.primaryButton,
+                styles.drawButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.primaryButtonText}>
+                ANSWER THE QUESTIONNAIRE
+              </Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start: get your clue string"
+              accessibilityState={{
+                busy: isGeneratingClue,
+                disabled: !canDraw,
+              }}
+              disabled={!canDraw}
+              onPress={generateClue}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                styles.drawButton,
+                !canDraw && styles.buttonDisabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              {isGeneratingClue ? (
+                <ActivityIndicator size="small" color={COLORS.onGold} />
+              ) : (
+                <Text style={styles.primaryButtonText}>START</Text>
+              )}
+            </Pressable>
+          )}
         </View>
         {drawError ? (
           <View accessibilityLiveRegion="polite" style={styles.drawError}>
@@ -2011,24 +1995,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: 'rgba(205, 214, 198, 0.7)',
     fontSize: font(13),
-  },
-  promptFlash: {
-    position: 'absolute',
-    left: wp(10),
-    right: wp(10),
-    bottom: hp(10),
-    paddingVertical: hp(8),
-    paddingHorizontal: wp(12),
-    borderRadius: 12,
-    backgroundColor: 'rgba(23, 32, 22, 0.92)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(217, 199, 126, 0.5)',
-  },
-  promptFlashText: { color: '#E8D58A', fontSize: font(14), fontWeight: '700' },
-  promptFlashHint: {
-    marginTop: hp(2),
-    color: '#CDD6C6',
-    fontSize: font(12.5),
   },
   background: {
     flex: 1,

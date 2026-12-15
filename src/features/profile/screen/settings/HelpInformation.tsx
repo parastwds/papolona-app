@@ -93,16 +93,14 @@ const HelpInformation = () => {
         <RowDivider inset="gutter" />
         <Topic title="Apprenticeship & publishing">
           <Text style={subText.body}>
-            Every new account starts as an apprentice. The apprenticeship is{' '}
-            {singles} Singles, then {twins} Twins, built in order: a Single is
-            one reading, a Twin two readings in a row, and every reading must be
-            approved by the AI judge for poetic coherence. Each clue you draw
-            goes into your next Single or Twin by itself. A reading that fails
-            fails its Single or Twin, and your next clue starts a new one;
-            reworking and resubmitting the reading successfully (twice at most,
-            within 2 hours of failing) restores it. There are no days to wait:
-            once your Singles and Twins are done you can join the collective,
-            free, and choose your membership.
+            Every new account starts as an apprentice: {singles} Singles, then{' '}
+            {twins} Twins, ideally within 28 days. A Single is one reading, a
+            Twin two in a row, every reading approved for poetic coherence; a
+            failed reading starts its Single or Twin over. Then you answer the
+            questionnaire and choose your membership, which graduates you: your
+            certificate comes by email. A Creator starts provisional; their
+            first Level 1 series converted into an NFT makes them a full
+            Creator.
           </Text>
           <Text style={subText.body}>
             Members may start a series of readings: Single (1) and Twin (2) for

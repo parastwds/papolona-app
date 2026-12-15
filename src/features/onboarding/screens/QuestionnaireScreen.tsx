@@ -18,13 +18,15 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation';
-import { OPENING_STEPS, TOTAL_INTRO_STEPS } from '../constants';
+import { QUESTIONNAIRE_STEPS } from '../constants';
 import { ApiRequestError, apiRequest } from '@/services/api';
+import { queryKeys } from '@/services/queryKeys';
 import { useQueryClient } from '@tanstack/react-query';
 import { Questionnaire, questionnaireQuery } from '@/services/queries';
 import {
   clearQuestionnaireSubmissionId,
   saveQuestionnaireSubmissionId,
+  submitQuestionnaireAsUser,
 } from '@/services/session';
 import EdgeFade from '@/components/EdgeFade';
 import ButterflyBackground from '@/components/ButterflyBackground';
@@ -32,7 +34,13 @@ import { THIN_TEXT_FONT, TITLE_FONT } from '@/theme/fonts';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Questionnaire'>;
 
-const QuestionnaireScreen = ({ navigation }: Props) => {
+/**
+ * The questionnaire. It used to open sign-up; it is now answered by a signed-in
+ * apprentice once their Singles and Twins are done (afterPractice), and saved
+ * to their account, after which they build their Level 1 series.
+ */
+const QuestionnaireScreen = ({ navigation, route }: Props) => {
+  const afterPractice = route.params?.afterPractice === true;
   const queryClient = useQueryClient();
   const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(
     null,
@@ -45,7 +53,8 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
   const question = questions[questionIndex];
   const selectedOptions = question ? answers[question.key] ?? [] : [];
   const hasAnswer = selectedOptions.length > 0;
-  const totalIntroSteps = TOTAL_INTRO_STEPS;
+  // Counted on their own (1–8): the questionnaire no longer runs inside the intro.
+  const questionCount = questionnaire?.questions.length || QUESTIONNAIRE_STEPS;
   const isFirstQuestion = questionIndex === 0;
   const isLastQuestion =
     questions.length > 0 && questionIndex === questions.length - 1;
@@ -153,22 +162,29 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
       setIsSubmitting(true);
       setError('');
       try {
+        const body = {
+          version: questionnaire.version,
+          answers: questionnaire.questions.map(item =>
+            item.multiple
+              ? { questionKey: item.key, optionKeys: answers[item.key] }
+              : {
+                  questionKey: item.key,
+                  optionKey: answers[item.key]?.[0],
+                },
+          ),
+        };
+        // An apprentice's answers go to their account; next is their Level 1.
+        if (afterPractice) {
+          await submitQuestionnaireAsUser(body);
+          queryClient.invalidateQueries({ queryKey: queryKeys.probation });
+          queryClient.invalidateQueries({ queryKey: queryKeys.membership });
+          queryClient.invalidateQueries({ queryKey: queryKeys.clueStatus });
+          navigation.goBack();
+          return;
+        }
         const submission = await apiRequest<{ submissionId: string }>(
           '/onboarding/questionnaire/submit',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              version: questionnaire.version,
-              answers: questionnaire.questions.map(item =>
-                item.multiple
-                  ? { questionKey: item.key, optionKeys: answers[item.key] }
-                  : {
-                      questionKey: item.key,
-                      optionKey: answers[item.key]?.[0],
-                    },
-              ),
-            }),
-          },
+          { method: 'POST', body: JSON.stringify(body) },
         );
         await saveQuestionnaireSubmissionId(submission.submissionId).catch(
           () => undefined,
@@ -203,9 +219,7 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
   };
 
   return (
-    <ButterflyBackground
-      style={styles.background}
-    >
+    <ButterflyBackground style={styles.background}>
       <StatusBar
         translucent
         backgroundColor="transparent"
@@ -225,11 +239,11 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
           </Pressable>
 
           <Text style={styles.stepCount}>
-            {String(OPENING_STEPS + questionIndex + 1).padStart(2, '0')} /{' '}
-            {String(totalIntroSteps || 1).padStart(2, '0')}
+            {String(questionIndex + 1).padStart(2, '0')} /{' '}
+            {String(questionCount).padStart(2, '0')}
           </Text>
 
-          {isFirstQuestion ? (
+          {isFirstQuestion && !afterPractice ? (
             <Pressable
               accessibilityRole="button"
               onPress={returnToLogin}
@@ -244,99 +258,99 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
         </View>
 
         <View style={styles.questionScroll}>
-        <ScrollView
-          style={styles.questionScroll}
-          contentContainerStyle={styles.questionContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {question ? (
-            <>
-              <Image
-                source={require('../../../../assets/papolona_wordmark_gold.webp')}
-                contentFit="contain"
-                style={styles.eyebrow}
-                accessibilityLabel="Papolona"
-              />
-              <Text style={styles.title}>Question {questionIndex + 1}</Text>
-              <Text style={styles.prompt}>{question.prompt}</Text>
-              {question.multiple && (
-                <Text style={styles.hint}>Select all that apply</Text>
-              )}
+          <ScrollView
+            style={styles.questionScroll}
+            contentContainerStyle={styles.questionContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {question ? (
+              <>
+                <Image
+                  source={require('../../../../assets/papolona_wordmark_gold.webp')}
+                  contentFit="contain"
+                  style={styles.eyebrow}
+                  accessibilityLabel="Papolona"
+                />
+                <Text style={styles.title}>Question {questionIndex + 1}</Text>
+                <Text style={styles.prompt}>{question.prompt}</Text>
+                {question.multiple && (
+                  <Text style={styles.hint}>Select all that apply</Text>
+                )}
 
-              <View style={styles.options}>
-                {question.options.map(option => {
-                  const isSelected = selectedOptions.includes(option.key);
+                <View style={styles.options}>
+                  {question.options.map(option => {
+                    const isSelected = selectedOptions.includes(option.key);
 
-                  return (
+                    return (
+                      <Pressable
+                        key={option.key}
+                        accessibilityRole={
+                          question.multiple ? 'checkbox' : 'radio'
+                        }
+                        accessibilityState={
+                          question.multiple
+                            ? { checked: isSelected }
+                            : { selected: isSelected }
+                        }
+                        onPress={() => selectOption(option)}
+                        style={({ pressed }) => [
+                          styles.option,
+                          isSelected && styles.optionSelected,
+                          pressed && styles.optionPressed,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.radio,
+                            question.multiple && styles.checkbox,
+                            isSelected && styles.radioSelected,
+                          ]}
+                        >
+                          {isSelected && (
+                            <View
+                              style={[
+                                styles.radioDot,
+                                question.multiple && styles.checkboxFill,
+                              ]}
+                            />
+                          )}
+                        </View>
+                        <Text
+                          style={[
+                            styles.optionText,
+                            isSelected && styles.optionTextSelected,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : (
+              <View style={styles.loadState}>
+                {error ? (
+                  <>
+                    <Text style={styles.errorText}>{error}</Text>
                     <Pressable
-                      key={option.key}
-                      accessibilityRole={
-                        question.multiple ? 'checkbox' : 'radio'
-                      }
-                      accessibilityState={
-                        question.multiple
-                          ? { checked: isSelected }
-                          : { selected: isSelected }
-                      }
-                      onPress={() => selectOption(option)}
-                      style={({ pressed }) => [
-                        styles.option,
-                        isSelected && styles.optionSelected,
-                        pressed && styles.optionPressed,
-                      ]}
+                      onPress={() => loadQuestionnaire(true)}
+                      style={styles.retryButton}
                     >
-                      <View
-                        style={[
-                          styles.radio,
-                          question.multiple && styles.checkbox,
-                          isSelected && styles.radioSelected,
-                        ]}
-                      >
-                        {isSelected && (
-                          <View
-                            style={[
-                              styles.radioDot,
-                              question.multiple && styles.checkboxFill,
-                            ]}
-                          />
-                        )}
-                      </View>
-                      <Text
-                        style={[
-                          styles.optionText,
-                          isSelected && styles.optionTextSelected,
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
+                      <Text style={styles.retryText}>Try again</Text>
                     </Pressable>
-                  );
-                })}
+                  </>
+                ) : (
+                  <ActivityIndicator color={COLORS.gold} />
+                )}
               </View>
-            </>
-          ) : (
-            <View style={styles.loadState}>
-              {error ? (
-                <>
-                  <Text style={styles.errorText}>{error}</Text>
-                  <Pressable
-                    onPress={() => loadQuestionnaire(true)}
-                    style={styles.retryButton}
-                  >
-                    <Text style={styles.retryText}>Try again</Text>
-                  </Pressable>
-                </>
-              ) : (
-                <ActivityIndicator color={COLORS.gold} />
-              )}
-            </View>
-          )}
-          {question && error ? (
-            <Text style={styles.errorText}>{error}</Text>
-          ) : null}
-        </ScrollView>
-        <EdgeFade />
+            )}
+            {question && error ? (
+              <Text style={styles.errorText}>{error}</Text>
+            ) : null}
+          </ScrollView>
+          <EdgeFade />
         </View>
 
         <View style={styles.footer}>
@@ -345,11 +359,7 @@ const QuestionnaireScreen = ({ navigation }: Props) => {
               style={[
                 styles.progressFill,
                 {
-                  width: `${
-                    ((OPENING_STEPS + questionIndex + 1) /
-                      (totalIntroSteps || 1)) *
-                    100
-                  }%`,
+                  width: `${((questionIndex + 1) / questionCount) * 100}%`,
                 },
               ]}
             />

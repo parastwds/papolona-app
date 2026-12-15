@@ -8,7 +8,8 @@ export type RootStackParamList = {
   OpeningFeedback: undefined;
   OpeningEnigmaPrism: undefined;
   OpeningLivingExperiment: undefined;
-  Questionnaire: undefined;
+  // afterPractice: answered by a signed-in apprentice once their Singles and Twins are done.
+  Questionnaire: { afterPractice?: boolean } | undefined;
   IntroVideo: { questionnaireSubmissionId: string } | undefined;
 
   Login: undefined;

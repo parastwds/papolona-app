@@ -350,7 +350,7 @@ const Membership = ({ navigation }: Props) => {
     <>
       {renderHero(
         'Your apprenticeship is complete',
-        'Choose the membership that best represents your role in Papolona. Your answers at sign-up suggest one; any is fine.',
+        'Choose the membership that best represents your role in Papolona. Your questionnaire answers suggest one; any is fine.',
       )}
       <MembershipPicker
         membership={d}

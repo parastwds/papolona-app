@@ -49,7 +49,7 @@ type OpeningLivingExperimentProps = NativeStackScreenProps<
   RootStackParamList,
   'OpeningLivingExperiment'
 >;
-// The opening screens run between Welcome and the questionnaire: steps 1–5.
+// The opening screens run between Welcome and the intro video: steps 1–5.
 const GUIDING_QUESTION =
   'Can guidance from nature emerge when your intuition enters into dialogue with quantum level processes?';
 
@@ -156,7 +156,8 @@ const OpeningLivingExperimentScreen = ({
       'Only your own experience can answer that.',
     ]}
     onBack={() => navigation.goBack()}
-    onContinue={() => navigation.navigate(SCREENS.questionnaire)}
+    // The questionnaire comes later, once the Singles and Twins are done.
+    onContinue={() => navigation.navigate(SCREENS.introVideo)}
   />
 );
 

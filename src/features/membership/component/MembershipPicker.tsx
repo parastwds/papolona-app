@@ -69,10 +69,17 @@ const MembershipPicker = ({
 
   const choice = types.find(t => t.id === selected);
   if (!choice) return null;
-  const paid = choice.priceCents > 0;
+  // Creator starts provisional and free until the first Level 1 NFT (unless
+  // they were a full Creator before); then its monthly price and terms apply.
+  const startsFree = membership.creatorStartsFree !== false;
+  const freeCreator = (t: { id: string }) => t.id === 'creator' && startsFree;
+  const provisional = freeCreator(choice);
+  const paid = choice.priceCents > 0 && !provisional;
   const unchanged = mode === 'change' && selected === current;
   const blocked = busy || unchanged || (paid && !hasBilling);
-  const amount = paid
+  const amount = provisional
+    ? 'Free'
+    : paid
     ? formatPrice({ amountCents: choice.priceCents, currency: choice.currency })
     : membershipPrice(choice);
 
@@ -98,19 +105,26 @@ const MembershipPicker = ({
     }
   };
 
+  const title = provisional ? 'provisional Creator' : choice.title;
   const label =
     mode === 'join'
-      ? `Join as ${choice.title}`
+      ? `Join as ${title}`
       : unchanged
       ? 'Your current membership'
-      : `${current ? 'Switch to' : 'Choose'} ${choice.title}`;
+      : `${current ? 'Switch to' : 'Choose'} ${title}`;
+  // What the button adds after the name.
+  const buttonPrice = provisional ? 'Free' : membershipPrice(choice);
   // Paid in Papolona pennies. A Creator starts provisional: free until their
   // first Level 1 conversion makes them full and starts the monthly price.
   const note =
-    choice.id === 'creator' && !unchanged
-      ? `You start as a provisional Creator: Single, Twin and Level 1 readings, free. Converting your first Level 1 series into an NFT makes you a full Creator and starts the monthly price (${membershipPrice(
+    provisional && !unchanged
+      ? `You join as a provisional Creator, free: Single, Twin and Level 1 readings. When you convert your first Level 1 reading into an NFT, you become a full Creator on the Creator terms: ${membershipPrice(
           choice,
-        )}). If you were a full Creator before, the first month is charged in pennies now.`
+        )}, and at least one series converted every two months.`
+      : choice.id === 'creator' && !unchanged
+      ? `You were a full Creator before, so you return as one: the first month (${membershipPrice(
+          choice,
+        )}) is charged in pennies now.`
       : !paid
       ? choice.id === 'collector'
         ? 'No monthly price: keep Collector by meeting one of the terms above.'
@@ -132,9 +146,11 @@ const MembershipPicker = ({
               key={type.id}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${type.title}, ${membershipPrice(type)}${
-                type.id === suggested ? ', suggested for you' : ''
-              }${type.id === current ? ', your membership' : ''}`}
+              accessibilityLabel={`${type.title}, ${
+                freeCreator(type) ? 'free to start' : membershipPrice(type)
+              }${type.id === suggested ? ', suggested for you' : ''}${
+                type.id === current ? ', your membership' : ''
+              }`}
               onPress={() => {
                 setSelected(type.id);
                 setMessage('');
@@ -145,7 +161,9 @@ const MembershipPicker = ({
                 {type.title}
               </Text>
               <Text style={[styles.tabPrice, on && styles.tabPriceOn]}>
-                {type.priceCents === 0
+                {freeCreator(type)
+                  ? 'Free to start'
+                  : type.priceCents === 0
                   ? membershipPrice(type)
                   : formatPrice({
                       amountCents: type.priceCents,
@@ -169,7 +187,11 @@ const MembershipPicker = ({
           </View>
           <View style={styles.priceBox}>
             <Text style={styles.price}>{amount}</Text>
-            {paid ? <Text style={styles.per}>a month</Text> : null}
+            {provisional ? (
+              <Text style={styles.per}>until your first Level 1 NFT</Text>
+            ) : paid ? (
+              <Text style={styles.per}>a month</Text>
+            ) : null}
           </View>
         </View>
         {selected === suggested || selected === current ? (
@@ -200,7 +222,7 @@ const MembershipPicker = ({
         accessibilityLabel={
           unchanged || choice.id === 'collector'
             ? label
-            : `${label}, ${membershipPrice(choice)}`
+            : `${label}, ${buttonPrice}`
         }
         disabled={blocked}
         onPress={submit}
@@ -216,9 +238,7 @@ const MembershipPicker = ({
           <Text style={styles.buttonText}>
             {label}
             {/* Collector has no price to show: just its name. */}
-            {unchanged || choice.id === 'collector'
-              ? ''
-              : ` · ${membershipPrice(choice)}`}
+            {unchanged || choice.id === 'collector' ? '' : ` · ${buttonPrice}`}
           </Text>
         )}
       </Pressable>

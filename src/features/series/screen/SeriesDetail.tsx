@@ -196,8 +196,10 @@ const SeriesDetail = ({ navigation, route }: Props) => {
       async () => {
         replace(await convertSeries(seriesId, poc));
         // A conversion keeps the member active (and may make a provisional
-        // Creator a full one); it is paid in pennies.
+        // Creator a full one); an apprentice's first one graduates them. It is
+        // paid in pennies.
         queryClient.invalidateQueries({ queryKey: queryKeys.membership });
+        queryClient.invalidateQueries({ queryKey: queryKeys.probation });
         queryClient.invalidateQueries({ queryKey: queryKeys.penniesAll });
       },
       'Could not convert. Please try again.',
@@ -294,7 +296,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           <>
             <View style={styles.factRow}>
               <Text style={styles.factLabel}>Reference</Text>
-              <Text style={[styles.factValue, styles.reference]}>{item.reference}</Text>
+              <Text style={[styles.factValue, styles.reference]}>
+                {item.reference}
+              </Text>
             </View>
             <RowDivider />
           </>
@@ -395,7 +399,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
             unfinished
               ? 'Only a completed series can be sold'
               : !canProfit
-              ? 'Explorers cannot sell: upgrade to Creator or Collector'
+              ? membership.data?.isMember
+                ? 'Explorers cannot sell: upgrade to Creator or Collector'
+                : 'Choose a membership (Creator or Collector) to sell it'
               : !item.convertedAt
               ? 'Convert it into an NFT to sell it'
               : item.listing
@@ -446,7 +452,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           <ActionRow
             icon={Hourglass}
             title="Adopted"
-            status={`Adopted on ${shortDate(item.adoptedAt)}. Its maker earns a royalty each time it sells.`}
+            status={`Adopted on ${shortDate(
+              item.adoptedAt,
+            )}. Its maker earns a royalty each time it sells.`}
           />
         </>
       );
@@ -468,11 +476,15 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           title={open ? 'Open to adoption' : 'Protected'}
           status={
             open
-              ? `Since ${shortDate(item.protectedUntil)}: Collectors can adopt it. ${keep}`
+              ? `Since ${shortDate(
+                  item.protectedUntil,
+                )}: Collectors can adopt it. ${keep}`
               : `Until ${shortDate(item.protectedUntil)}. ${keep}`
           }
           action="Details"
-          onPress={() => navigation.navigate(SCREENS.adoption, { seriesId: item.id })}
+          onPress={() =>
+            navigation.navigate(SCREENS.adoption, { seriesId: item.id })
+          }
         />
       </>
     );
@@ -558,8 +570,10 @@ const SeriesDetail = ({ navigation, route }: Props) => {
     const confirming =
       membership.data?.creatorStage === 'provisional' && item.length === 3;
     const creatorFee =
-      membership.data?.membershipTypes?.find(t => t.id === 'creator')?.priceCents ?? 0;
-    const total = (item.conversionPrice?.amountCents ?? 0) + (confirming ? creatorFee : 0);
+      membership.data?.membershipTypes?.find(t => t.id === 'creator')
+        ?.priceCents ?? 0;
+    const total =
+      (item.conversionPrice?.amountCents ?? 0) + (confirming ? creatorFee : 0);
     return (
       <>
         <Text accessibilityRole="header" style={styles.sheetTitle}>
@@ -609,7 +623,9 @@ const SeriesDetail = ({ navigation, route }: Props) => {
         {confirming ? (
           <>
             <View style={styles.fee}>
-              <Text style={styles.factLabel}>Creator membership, first month</Text>
+              <Text style={styles.factLabel}>
+                Creator membership, first month
+              </Text>
               <Text style={styles.feeValue}>{formatPennies(creatorFee)}</Text>
             </View>
             <Text style={[styles.sheetText, styles.suggested]}>
@@ -677,10 +693,10 @@ const SeriesDetail = ({ navigation, route }: Props) => {
         <Text style={styles.sheetText}>
           It becomes public on To The Moon And Back. Papolona, as your agent,
           first offers it to Collector members in an auction for 30 days:
-          Collectors bid from your starting price, and the highest bid wins
-          when the auction closes. If nobody bids, it opens to everyone in
-          Papolona at your price. Papolona shares the sale with you equally: it
-          keeps {MARKET_FEE_PERCENT}%, reinvested in the ecosystem.
+          Collectors bid from your starting price, and the highest bid wins when
+          the auction closes. If nobody bids, it opens to everyone in Papolona
+          at your price. Papolona shares the sale with you equally: it keeps{' '}
+          {MARKET_FEE_PERCENT}%, reinvested in the ecosystem.
         </Text>
         {item.suggestedResalePrice ? (
           <Text
@@ -765,8 +781,7 @@ const SeriesDetail = ({ navigation, route }: Props) => {
     if (!hasEmblems(series)) {
       return (
         <Text style={[subText.body, styles.message]}>
-          This practice series was made before singles and twins earned
-          emblems.
+          This practice series was made before singles and twins earned emblems.
         </Text>
       );
     }

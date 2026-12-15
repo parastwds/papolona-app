@@ -60,8 +60,8 @@ const Signup = ({ navigation, route }: Props) => {
   };
   const goToLogin = () => navigation.replace(SCREENS.login);
 
-  // Creates the account from this questionnaire, or logs in if the Google
-  // account (or its email) already has one.
+  // Creates the account, or logs in if the Google account (or its email)
+  // already has one.
   const googleHandler = async () => {
     if (isGoogleLoading || isSubmitting) return;
     setError('');
@@ -75,16 +75,12 @@ const Signup = ({ navigation, route }: Props) => {
         return;
       }
     }
+    // A questionnaire saved from an earlier sign-up attempt is still sent; it
+    // is otherwise answered after the Singles and Twins.
     const submissionId =
       route.params?.questionnaireSubmissionId ||
-      (await getQuestionnaireSubmissionId());
-    if (!submissionId) {
-      setQuestionnaireMissing(true);
-      setError(
-        'We could not find your questionnaire answers. Please complete the questionnaire again.',
-      );
-      return;
-    }
+      (await getQuestionnaireSubmissionId()) ||
+      undefined;
     setIsGoogleLoading(true);
     try {
       const result = await signInWithGoogle(

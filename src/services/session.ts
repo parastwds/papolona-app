@@ -63,11 +63,11 @@ export async function login(email: string, password: string) {
 
 /**
  * Continue with Google. Logs in an existing account (linking Google to an
- * email account with the same address), or creates one when a questionnaire
- * submission is given. Returns null if the user closes the Google picker.
+ * email account with the same address), or creates one with the mobile number
+ * given. Returns null if the user closes the Google picker.
  *
- * Without a submission, a new Google user gets ApiRequestError code
- * ACCOUNT_NOT_FOUND: send them to the questionnaire first.
+ * With no number, a new Google user gets ApiRequestError code
+ * ACCOUNT_NOT_FOUND: send them to sign-up for the number.
  */
 /**
  * `phone` is only used when this creates the account (Google shares no number); without it
@@ -148,13 +148,10 @@ export async function register(
   },
   submissionIdFromFlow?: string,
 ) {
+  // The questionnaire is now answered after the Singles and Twins; one saved
+  // from an earlier sign-up attempt is still sent.
   const questionnaireSubmissionId =
     submissionIdFromFlow || (await getQuestionnaireSubmissionId());
-  if (!questionnaireSubmissionId) {
-    throw new Error(
-      'We could not find your questionnaire submission. Please go back and complete the questionnaire again.',
-    );
-  }
 
   const config = await apiRequest<{
     legal: { termsVersion: string; privacyVersion: string };
@@ -169,7 +166,7 @@ export async function register(
     method: 'POST',
     body: JSON.stringify({
       ...input,
-      questionnaireSubmissionId,
+      ...(questionnaireSubmissionId && { questionnaireSubmissionId }),
       acceptTerms: true,
       termsVersion: config.legal.termsVersion,
       privacyVersion: config.legal.privacyVersion,
@@ -180,6 +177,21 @@ export async function register(
   await saveTokens(result.tokens);
   await clearQuestionnaireSubmissionId();
   return result;
+}
+
+/**
+ * The questionnaire answered after sign-up (once the Singles and Twins are
+ * done): it sets the cohort that suggests a membership. Fails with
+ * QUESTIONNAIRE_DONE or QUESTIONNAIRE_OUTDATED.
+ */
+export function submitQuestionnaireAsUser(body: {
+  version: number;
+  answers: { questionKey: string; optionKey?: string; optionKeys?: string[] }[];
+}) {
+  return authenticatedRequest<{ submissionId: string }>(
+    '/onboarding/questionnaire/me',
+    { method: 'POST', body: JSON.stringify(body) },
+  );
 }
 
 export async function saveQuestionnaireSubmissionId(submissionId: string) {
@@ -373,17 +385,25 @@ export function deleteReminder(id: string) {
   );
 }
 
-// The apprenticeship: `singlesRequired` (10) Singles completed, then `twinsRequired` (10) Twins, every
-// reading passed by the judge. Each clue an apprentice draws goes into their open Single or Twin, or starts
-// the next one; a failed reading fails its Single or Twin, which then starts over. No minimum days.
+// The apprenticeship: `singlesRequired` (10) Singles, then `twinsRequired` (10) Twins, ideally within
+// `practiceDays` (28) of sign-up; then the questionnaire, after which they choose a membership. Each clue
+// goes into the open Single or Twin, or starts the next; a failed reading fails it, and it starts over.
+// (A Creator then starts provisional; their first Level 1 NFT makes them a full Creator.)
+export type ApprenticeStage = 'single' | 'twin' | 'questionnaire' | 'complete';
+
 export type ProbationProgress = {
   status: string;
-  // What the apprentice is on: Singles, then Twins, then 'complete'.
-  stage: 'single' | 'twin' | 'complete';
+  stage: ApprenticeStage;
   singlesDone: number;
   singlesRequired: number;
   twinsDone: number;
   twinsRequired: number;
+  // The 28 days are a target: past practiceEndsAt with the Singles and Twins
+  // unfinished, practiceLate is true (nothing resets).
+  practiceDays: number;
+  practiceEndsAt: string;
+  practiceLate: boolean;
+  questionnaireDone: boolean;
   // The Single or Twin in progress: how many of its readings have passed. null between them.
   current: {
     id: string;
@@ -439,6 +459,9 @@ export type Membership = {
   wallet?: { balanceCents: number; currency: string };
   // 'provisional' until a Creator's first Level 1 conversion, then 'full'; null otherwise.
   creatorStage?: 'provisional' | 'full' | null;
+  // Creator now starts provisional and free until the first Level 1 NFT
+  // (false for someone who was a full Creator before).
+  creatorStartsFree?: boolean;
   // A Collector, invited now and then to start creating.
   creatorInvite?: boolean;
   // Offering their own art as editions: full Creators and Creative Investors.
@@ -1254,9 +1277,7 @@ export function fetchWallTile(id: string) {
     readings: WallReading[];
     readingsHidden?: boolean;
     judgement?: SeriesJudgement;
-  }>(
-    `/artwork/wall/${encodeURIComponent(id)}`,
-  );
+  }>(`/artwork/wall/${encodeURIComponent(id)}`);
 }
 
 export type MemberGallery = {
@@ -1998,7 +2019,9 @@ export async function fetchAdoptionRequests() {
 
 export function answerAdoptionRequest(id: string, approve: boolean) {
   return authenticatedRequest<{ status: string }>(
-    `/adoption/requests/${encodeURIComponent(id)}/${approve ? 'approve' : 'deny'}`,
+    `/adoption/requests/${encodeURIComponent(id)}/${
+      approve ? 'approve' : 'deny'
+    }`,
     { method: 'POST' },
   );
 }

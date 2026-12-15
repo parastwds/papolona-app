@@ -16,7 +16,8 @@ export const PERSIST_MAX_AGE = 24 * HOUR;
 // v2: journal readings now carry `questions` instead of `keyPoints`.
 // v3: prices moved to Papolona pennies (cached listings and series carried dollars).
 // v4: the apprenticeship became Singles and Twins (cached progress carried days and readings).
-export const CACHE_BUSTER = 'v4';
+// v5: the apprenticeship gained the questionnaire stage.
+export const CACHE_BUSTER = 'v5';
 
 export const queryClient = new QueryClient({
   defaultOptions: {

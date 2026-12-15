@@ -37,7 +37,7 @@ const Login = ({ navigation }: Props) => {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  // A Google account with no Papolona account yet: offer the questionnaire.
+  // A Google account with no Papolona account yet: offer sign-up.
   const [needsQuestionnaire, setNeedsQuestionnaire] = useState(false);
   const { width, height } = useWindowDimensions();
   const compact = height < 700;
@@ -218,11 +218,11 @@ const Login = ({ navigation }: Props) => {
               {needsQuestionnaire ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => navigation.navigate(SCREENS.questionnaire)}
+                  onPress={() => navigation.navigate(SCREENS.signup)}
                   style={styles.questionnaireButton}
                 >
                   <Text style={styles.questionnaireText}>
-                    Start the questionnaire
+                    Create your account
                   </Text>
                 </Pressable>
               ) : null}
@@ -247,7 +247,7 @@ const Login = ({ navigation }: Props) => {
                 <Text style={styles.signupText}>New to Papolona?</Text>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => navigation.navigate(SCREENS.questionnaire)}
+                  onPress={() => navigation.navigate(SCREENS.signup)}
                   hitSlop={8}
                 >
                   <Text style={styles.signupLink}>Create an account</Text>

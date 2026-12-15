@@ -72,9 +72,10 @@ const HomeTab = () => {
     : 'What are you noticing?';
   const emblemBy = tile ? `by ${tile.creator?.name ?? tile.owner.name}` : null;
   const emblemTitle = emblemBy ? `${emblemName} ${emblemBy}` : emblemName;
-  const emblemCaption = wall.isPending && !tile
-    ? 'Loading today’s Papolona…'
-    : 'Papolona of the day';
+  const emblemCaption =
+    wall.isPending && !tile
+      ? 'Loading today’s Papolona…'
+      : 'Papolona of the day';
 
   // Readings are made in the Journal.
   const beginExperienceHandler = () => {
@@ -125,7 +126,9 @@ const HomeTab = () => {
           </View>
           <Text style={styles.artworkTitle} numberOfLines={2}>
             {emblemName}
-            {emblemBy ? <Text style={styles.artworkBy}>{` ${emblemBy}`}</Text> : null}
+            {emblemBy ? (
+              <Text style={styles.artworkBy}>{` ${emblemBy}`}</Text>
+            ) : null}
           </Text>
           <Text style={styles.artworkMeta} numberOfLines={2}>
             {emblemCaption}
@@ -153,7 +156,9 @@ const HomeTab = () => {
         {/* Papolona pennies: the balance and today's bonus. */}
         <PenniesCard onOpen={() => navigation.navigate(SCREENS.wallet)} />
         {/* A Collector invited to create, or a provisional Creator's next step. */}
-        <CreatorNudge onOpenMembership={() => navigation.navigate(SCREENS.membership)} />
+        <CreatorNudge
+          onOpenMembership={() => navigation.navigate(SCREENS.membership)}
+        />
 
         {/* Shown until membership; members have their series in the Journal. */}
         <MembershipProgress
@@ -166,7 +171,9 @@ const HomeTab = () => {
           <>
             <StatsPanel />
             <MonthDensity
-              onOpenDay={day => navigation.navigate(SCREENS.journalThread, { day })}
+              onOpenDay={day =>
+                navigation.navigate(SCREENS.journalThread, { day })
+              }
             />
           </>
         )}
@@ -176,7 +183,6 @@ const HomeTab = () => {
 };
 
 export default HomeTab;
-
 
 const styles = StyleSheet.create({
   headerTitle: { color: '#F1EEE0', fontFamily: 'serif', fontSize: font(25) },

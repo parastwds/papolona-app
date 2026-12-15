@@ -4,6 +4,10 @@ import { BadgeCheck, ChevronRight } from 'lucide-react-native';
 
 import { font, hp, wp } from '@/utils/responsive';
 import { useProbation } from '@/services/queries';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SCREENS } from '@/constants/screens';
+import type { RootStackParamList } from '@/navigation/types';
 import type { ProbationProgress } from '@/services/session';
 import { probationNext, probationRule, probationShort } from '../probation';
 
@@ -64,19 +68,34 @@ export const ApprenticeshipBars = ({ data }: { data: ProbationProgress }) => (
 );
 
 /**
- * How far a new user is towards membership: the apprenticeship is 10 Singles,
- * then 10 Twins, every reading passed. Once done it leads to joining and
- * choosing a membership; members see the series card instead (see Home).
- * Hidden while it can't load.
+ * How far a new user is towards membership: 10 Singles, then 10 Twins (within
+ * 28 days), then the questionnaire. Each step leads where it is done; then to
+ * choosing a membership.
+ * Members see the series card instead (see Home). Hidden while it can't load.
  */
 const MembershipProgress = ({
   onPress,
   onOpenMembership,
 }: MembershipProgressProps) => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { data } = useProbation();
   if (!data || data.status === 'member') return null;
 
-  const { complete } = data;
+  const { complete, stage } = data;
+  const practice = stage === 'single' || stage === 'twin';
+  const open = () => {
+    if (complete) onOpenMembership();
+    else if (stage === 'questionnaire')
+      navigation.navigate(SCREENS.questionnaire, { afterPractice: true });
+    else onPress();
+  };
+  const action =
+    stage === 'questionnaire'
+      ? 'Answer the questionnaire'
+      : complete
+      ? 'Choose your membership'
+      : null;
 
   return (
     <Pressable
@@ -88,7 +107,7 @@ const MembershipProgress = ({
               data,
             )} Open the journal.`
       }
-      onPress={complete ? onOpenMembership : onPress}
+      onPress={open}
       style={({ pressed }) => [styles.section, pressed && styles.pressed]}
     >
       <View style={styles.topRow}>
@@ -99,17 +118,23 @@ const MembershipProgress = ({
         <ChevronRight size={18} color="#6F8274" strokeWidth={1.6} />
       </View>
 
-      <ApprenticeshipBars data={data} />
+      {practice ? <ApprenticeshipBars data={data} /> : null}
 
       <Text style={styles.text}>
         {complete
-          ? `You’ve completed ${data.singlesRequired} Singles and ${data.twinsRequired} Twins. Choose your membership (Explorer, Creator or Collector), then receive your Sensitisation Package: initiation into the Papolona Method. As a member your prompts go from 90 to 30 a month: trust your own splits more.`
+          ? 'Choose your membership to graduate: Explorer, Creator or Collector. Your certificate comes by email.'
           : data.singlesDone === 0 && !data.current
-          ? `Draw a clue in the Journal and interpret it. A Single is one reading the AI judge passes for poetic coherence; a Twin is two in a row. You graduate after ${probationRule(
+          ? `Draw a clue in the Journal. A Single is one reading passed for poetic coherence; a Twin is two in a row. You graduate after ${probationRule(
               data,
             )}.`
           : probationNext(data)}
+        {data.practiceLate ? ' You are past the 28 days: keep going.' : ''}
       </Text>
+      {action ? (
+        <View style={styles.actionButton}>
+          <Text style={styles.actionText}>{action}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 };
@@ -146,6 +171,15 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#D9C77E',
   },
+  actionButton: {
+    alignSelf: 'flex-start',
+    marginTop: hp(12),
+    paddingVertical: hp(10),
+    paddingHorizontal: wp(18),
+    borderRadius: 22,
+    backgroundColor: '#D9C77E',
+  },
+  actionText: { color: '#172016', fontSize: font(14), fontWeight: '700' },
   text: {
     marginTop: hp(10),
     color: '#B4B8AB',

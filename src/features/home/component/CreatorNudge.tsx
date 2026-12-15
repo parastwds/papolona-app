@@ -16,10 +16,16 @@ const COME_BACK_MS = 14 * 24 * 60 * 60 * 1000;
  *   back after a fortnight).
  * - A provisional Creator: how to become a full Creator.
  */
-const CreatorNudge = ({ onOpenMembership }: { onOpenMembership: () => void }) => {
+const CreatorNudge = ({
+  onOpenMembership,
+}: {
+  onOpenMembership: () => void;
+}) => {
   const membership = useMembership();
   const data = membership.data;
-  const [dismissedAt, setDismissedAt] = useState<number | null | undefined>(undefined);
+  const [dismissedAt, setDismissedAt] = useState<number | null | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     SecureStore.getItemAsync(DISMISSED_KEY)
@@ -70,8 +76,8 @@ const CreatorNudge = ({ onOpenMembership }: { onOpenMembership: () => void }) =>
       </View>
       <Text style={styles.text}>
         As a Collector you support the members who create. Switch to Creator to
-        make your own: you start with Single, Twin and Level 1 readings, and your
-        first Level 1 NFT makes you a full Creator.
+        make your own: you start with Single, Twin and Level 1 readings, and
+        your first Level 1 NFT makes you a full Creator.
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -99,8 +105,18 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flex: 1, color: '#F1EEE0', fontSize: font(16), fontWeight: '600' },
-  text: { marginTop: hp(6), color: '#B4B8AB', fontSize: font(14), lineHeight: font(20) },
-  action: { marginTop: hp(10), minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
+  text: {
+    marginTop: hp(6),
+    color: '#B4B8AB',
+    fontSize: font(14),
+    lineHeight: font(20),
+  },
+  action: {
+    marginTop: hp(10),
+    minHeight: 32,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
   link: { color: GOLD, fontSize: font(14), fontWeight: '700' },
   pressed: { opacity: 0.75 },
 });
