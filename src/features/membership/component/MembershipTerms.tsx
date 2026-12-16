@@ -30,8 +30,8 @@ type Props = {
 
 /**
  * What a Creator or Collector must do to keep their membership, and their
- * wallet. A Collector keeps a minimum balance and buys a member's NFT every
- * month; a Creator converts a series each period. Missing it returns them to
+ * wallet. Both keep a minimum balance; every two months a Collector buys a
+ * member's NFT and a Creator converts a series. Missing it returns them to
  * Explorer, pennies kept. Nothing for Explorers (or provisional Creators).
  */
 const MembershipTerms = ({ membership }: Props) => {
@@ -58,7 +58,7 @@ const MembershipTerms = ({ membership }: Props) => {
             ? `Your month ended on ${formatDate(
                 standing.dueBy ?? '',
               )}, but no NFT is in the Collectors’ auction: your deadline waits until one is.`
-            : `Every month, buy a member's NFT${
+            : `Every two months, buy a member's NFT${
                 standing.dueBy ? ` (next by ${formatDate(standing.dueBy)})` : ''
               }. If you don't, Papolona buys one for you at its auction starting price. If your pennies can't cover it while keeping the minimum, they go to Papolona as a donation and you return to Explorer.`}
         </Text>
@@ -120,11 +120,13 @@ const MembershipTerms = ({ membership }: Props) => {
           : 'Review your membership'}
       </Text>
       <Text style={styles.text}>
-        {`Every ${standing.periodDays} days, convert at least one completed series into an NFT.`}
+        {`Every two months, convert at least one series (Level 1, 2, 3 or 4) into an NFT, and keep at least ${money(
+          standing.minWalletCents ?? 0,
+        )} in your wallet.`}
       </Text>
       <Text style={styles.text}>
-        If the period ends without this, your membership reverts to Explorer.
-        You can review your membership at any time.
+        If the period ends without a conversion, your membership reverts to
+        Explorer. You can review your membership at any time.
       </Text>
 
       <View style={styles.wallet}>
@@ -132,13 +134,22 @@ const MembershipTerms = ({ membership }: Props) => {
         <Text style={styles.walletText}>Your pennies</Text>
         <Text style={styles.walletAmount}>{money(balance)}</Text>
       </View>
+      {shortCents ? (
+        <Text style={[styles.text, styles.warn]}>
+          {`Add ${money(
+            shortCents,
+          )} to reach the minimum. Until then you can't spend.`}
+        </Text>
+      ) : null}
       <View style={styles.buttons}>
         <Pressable
           accessibilityRole="button"
           onPress={openWallet}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
-          <Text style={styles.buttonText}>Buy pennies</Text>
+          <Text style={styles.buttonText}>
+            {shortCents ? 'Top up' : 'Buy pennies'}
+          </Text>
         </Pressable>
       </View>
     </View>

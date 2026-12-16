@@ -1,8 +1,8 @@
 import type { ProbationProgress } from '@/services/session';
 
 // The apprenticeship in words, the same on every screen: `singlesRequired`
-// Singles, then `twinsRequired` Twins (ideally within 28 days), then the
-// questionnaire.
+// Singles, then `twinsRequired` Twins (ideally within 28 days), the
+// questionnaire, then a Level 1 series.
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -19,6 +19,9 @@ export const probationCompact = (p: ProbationProgress) => {
       p.twinsDone
     }/${p.twinsRequired}${p.practiceLate ? ' · past 28 days' : ''}`;
   }
+  if (p.stage === 'level1' && p.current?.length === 3) {
+    return `Level 1 · ${p.current.readingsDone} of 3 passed`;
+  }
   return STEP[p.stage];
 };
 
@@ -26,12 +29,13 @@ const STEP: Record<ProbationProgress['stage'], string> = {
   single: '',
   twin: '',
   questionnaire: 'Next: the questionnaire',
+  level1: 'Next: your Level 1 series',
   complete: 'Apprenticeship complete',
 };
 
-/** "10 Singles, then 10 Twins (within 28 days), then the questionnaire" */
+/** "10 Singles, then 10 Twins (within 28 days), the questionnaire, then a Level 1 series" */
 export const probationRule = (p: ProbationProgress) =>
-  `${p.singlesRequired} Singles, then ${p.twinsRequired} Twins (within ${p.practiceDays} days), then the questionnaire`;
+  `${p.singlesRequired} Singles, then ${p.twinsRequired} Twins (within ${p.practiceDays} days), the questionnaire, then a Level 1 series`;
 
 /** What is left before the apprentice can choose a membership, in a sentence. */
 export function probationNext(p: ProbationProgress) {
@@ -40,6 +44,12 @@ export function probationNext(p: ProbationProgress) {
       return 'Your apprenticeship is complete.';
     case 'questionnaire':
       return 'Your Singles and Twins are done. Answer the questionnaire to continue.';
+    case 'level1': {
+      const done = p.current?.length === 3 ? p.current.readingsDone : 0;
+      return done
+        ? `Your Level 1 series: ${done} of 3 readings passed. Complete it to graduate.`
+        : 'Last step: a Level 1 series, three readings in a row, all passed.';
+    }
     case 'single': {
       const left = p.singlesRequired - p.singlesDone;
       return `${plural(left, 'more Single')} to complete, then ${plural(

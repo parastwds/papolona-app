@@ -97,10 +97,10 @@ const HelpInformation = () => {
             {twins} Twins, ideally within 28 days. A Single is one reading, a
             Twin two in a row, every reading approved for poetic coherence; a
             failed reading starts its Single or Twin over. Then you answer the
-            questionnaire and choose your membership, which graduates you: your
-            certificate comes by email. A Creator starts provisional; their
-            first Level 1 series converted into an NFT makes them a full
-            Creator.
+            questionnaire and complete a Level 1 series (three readings), and
+            choose your membership, which graduates you: your certificate comes
+            by email. A Creator starts provisional; converting a Level 1 series
+            into an NFT makes them a full Creator.
           </Text>
           <Text style={subText.body}>
             Members may start a series of readings: Single (1) and Twin (2) for

@@ -386,10 +386,16 @@ export function deleteReminder(id: string) {
 }
 
 // The apprenticeship: `singlesRequired` (10) Singles, then `twinsRequired` (10) Twins, ideally within
-// `practiceDays` (28) of sign-up; then the questionnaire, after which they choose a membership. Each clue
-// goes into the open Single or Twin, or starts the next; a failed reading fails it, and it starts over.
-// (A Creator then starts provisional; their first Level 1 NFT makes them a full Creator.)
-export type ApprenticeStage = 'single' | 'twin' | 'questionnaire' | 'complete';
+// `practiceDays` (28) of sign-up; then the questionnaire and one Level 1 series, after which they choose a
+// membership. Each clue goes into the open Single, Twin or Level 1, or starts the next; a failed reading
+// fails it, and it starts over. (A Creator then starts provisional; converting a Level 1 into an NFT
+// makes them a full Creator.)
+export type ApprenticeStage =
+  | 'single'
+  | 'twin'
+  | 'questionnaire'
+  | 'level1'
+  | 'complete';
 
 export type ProbationProgress = {
   status: string;
@@ -404,7 +410,9 @@ export type ProbationProgress = {
   practiceEndsAt: string;
   practiceLate: boolean;
   questionnaireDone: boolean;
-  // The Single or Twin in progress: how many of its readings have passed. null between them.
+  // A Level 1 series completed: the apprenticeship's last step.
+  level1Done?: boolean;
+  // The Single, Twin or Level 1 in progress: how many of its readings have passed. null between them.
   current: {
     id: string;
     length: number;
@@ -474,6 +482,8 @@ export type Membership = {
   creatorStartsFree?: boolean;
   // What Collector asks to hold in the wallet, at all times.
   collectorMinWalletCents?: number;
+  // What Creator asks to hold in the wallet, at all times.
+  creatorMinWalletCents?: number;
   // A Collector, invited now and then to start creating.
   creatorInvite?: boolean;
   // Offering their own art as editions: full Creators and Creative Investors.
@@ -1138,7 +1148,8 @@ export type Listing = {
   id: string;
   priceCents: number;
   currency: string;
-  status: 'active' | 'sold' | 'cancelled';
+  // parked: its Dutch auction ended without a buyer; the NFT stays its owner's.
+  status: 'active' | 'sold' | 'cancelled' | 'parked';
   createdAt: string;
   soldAt: string | null;
   seller: { id: string; name: string };

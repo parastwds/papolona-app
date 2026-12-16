@@ -96,7 +96,7 @@ const MembershipSection = () => {
       <View>
         {data.allocated ? (
           <Text style={[subText.rowDescription, styles.lead]}>
-            {`You had not bought a member's NFT this month, so Papolona bought one for you at its starting price, ${data.allocated.priceCents.toLocaleString(
+            {`You had not bought a member's NFT in the last two months, so Papolona bought one for you at its starting price, ${data.allocated.priceCents.toLocaleString(
               'en-US',
             )} pennies. It is in your Gallery.`}
           </Text>

@@ -696,9 +696,10 @@ const SeriesDetail = ({ navigation, route }: Props) => {
           first offers it to Collector members in a Dutch auction for 7 days:
           the price starts at yours and drops every 10 minutes
           {floor ? ` to ${usd(floor)}` : ''}, and the first Collector to buy
-          pays the price of that moment. Unsold, it stays for sale to everyone
-          at that floor. Papolona shares the sale with you equally: it keeps{' '}
-          {MARKET_FEE_PERCENT}%, reinvested in the ecosystem.
+          pays the price of that moment. Unsold after 7 days, it is parked: it
+          stays yours, and members can make offers. Papolona shares the sale
+          with you equally: it keeps {MARKET_FEE_PERCENT}%, reinvested in the
+          ecosystem.
         </Text>
         {item.auctionPrices ? (
           <Text

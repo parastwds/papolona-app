@@ -359,6 +359,10 @@ const ListingDetail = ({ navigation, route }: Props) => {
               ? `Sold${
                   listing.soldAt ? ` on ${formatDate(listing.soldAt)}` : ''
                 }.${listing.mine ? ' It now belongs to the buyer.' : ''}`
+              : listing.status === 'parked'
+              ? `Parked: no Collector bought it during its auction. It stays ${
+                  listing.mine ? 'yours' : 'with its owner'
+                }, and members can make offers.`
               : 'No longer for sale.'}
           </Text>
         ) : listing.mine ? (
@@ -373,9 +377,7 @@ const ListingDetail = ({ navigation, route }: Props) => {
                     auction?.startPriceCents ?? 0,
                   )} to ${money(
                     auction?.floorPriceCents ?? 0,
-                  )}, and the first Collector to buy pays the price of that moment. Unsold, it stays for sale to everyone at ${money(
-                    auction?.floorPriceCents ?? 0,
-                  )}. Papolona keeps half of the sale.`
+                  )}, and the first Collector to buy pays the price of that moment. Unsold after 7 days, it is parked: it stays yours, and members can make offers. Papolona keeps half of the sale.`
                 : auctioning
                 ? `Papolona, as your agent, is offering your NFT to Collector members in an auction until ${
                     auction?.collectorsUntil

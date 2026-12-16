@@ -227,19 +227,19 @@ const CreativeInvestor = ({ status, onDonate }: Props) => {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Give ${threshold} to Papolona within 12 months. ${money(
+          accessibilityLabel={`Donate ${threshold} to Papolona within 12 months. ${money(
             status.donatedCents,
-          )} given so far.`}
+          )} donated so far.`}
           onPress={onDonate}
           style={({ pressed }) => [styles.way, pressed && styles.pressed]}
         >
           <HeartHandshake size={18} color={COLORS.gold} strokeWidth={1.7} />
           <View style={styles.flex}>
-            <Text style={styles.wayTitle}>Give {threshold} to Papolona</Text>
+            <Text style={styles.wayTitle}>Donate {threshold} to Papolona</Text>
             <Text style={styles.wayText}>
               Within 12 months, in one gift or several.
               {status.donatedCents > 0
-                ? ` ${money(status.donatedCents)} given so far.`
+                ? ` ${money(status.donatedCents)} donated so far.`
                 : ''}
             </Text>
             {status.donatedCents > 0 ? (
@@ -248,7 +248,7 @@ const CreativeInvestor = ({ status, onDonate }: Props) => {
               </View>
             ) : null}
           </View>
-          <Text style={styles.link}>Give</Text>
+          <Text style={styles.link}>Donate</Text>
         </Pressable>
 
         <View style={styles.or} accessibilityLabel="or">

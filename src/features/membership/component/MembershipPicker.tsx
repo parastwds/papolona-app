@@ -69,19 +69,26 @@ const MembershipPicker = ({
 
   const choice = types.find(t => t.id === selected);
   if (!choice) return null;
-  // Creator starts provisional and free until the first Level 1 NFT (unless
-  // they were a full Creator before); then its monthly price and terms apply.
-  const startsFree = membership.creatorStartsFree !== false;
-  const freeCreator = (t: { id: string }) => t.id === 'creator' && startsFree;
-  const provisional = freeCreator(choice);
-  const paid = choice.priceCents > 0 && !provisional;
+  // Creator is free, with a minimum balance; it starts provisional until a
+  // Level 1 NFT (unless they were a full Creator before).
+  const creatorMin = formatPrice({
+    amountCents: membership.creatorMinWalletCents ?? 0,
+    currency: 'PNY',
+  });
+  const provisional =
+    choice.id === 'creator' && membership.creatorStartsFree !== false;
+  const paid = choice.priceCents > 0 && choice.id !== 'creator';
   const unchanged = mode === 'change' && selected === current;
   const blocked = busy || unchanged || (paid && !hasBilling);
-  const amount = provisional
-    ? 'Free'
-    : paid
-    ? formatPrice({ amountCents: choice.priceCents, currency: choice.currency })
-    : membershipPrice(choice);
+  const amount =
+    choice.id === 'creator'
+      ? 'Free'
+      : paid
+      ? formatPrice({
+          amountCents: choice.priceCents,
+          currency: choice.currency,
+        })
+      : membershipPrice(choice);
 
   const submit = async () => {
     if (blocked) return;
@@ -113,24 +120,20 @@ const MembershipPicker = ({
       ? 'Change membership status'
       : `${current ? 'Switch to' : 'Choose'} ${title}`;
   // What the button adds after the name.
-  const buttonPrice = provisional ? 'Free' : membershipPrice(choice);
-  // Paid in Papolona pennies. A Creator starts provisional: free until their
-  // first Level 1 conversion makes them full and starts the monthly price.
+  const buttonPrice =
+    choice.id === 'creator' ? 'Free' : membershipPrice(choice);
+  // Creator has no price: a minimum balance, and conversions every two months.
   const note =
     provisional && !unchanged
-      ? `You join as a provisional Creator, free: Single, Twin and Level 1 readings. When you convert your first Level 1 reading into an NFT, you become a full Creator on the Creator terms: ${membershipPrice(
-          choice,
-        )}, and at least one series converted every two months.`
+      ? `Creator is free: keep at least ${creatorMin} in your wallet at all times. You start as a provisional Creator: Single, Twin and Level 1 readings. Converting a Level 1 series into an NFT makes you a full Creator: every level, converting and selling NFTs. Then convert at least one series every two months, or you return to Explorer.`
       : choice.id === 'creator' && !unchanged
-      ? `You were a full Creator before, so you return as one: the first month (${membershipPrice(
-          choice,
-        )}) is charged in pennies now.`
+      ? `You were a full Creator before, so you return as one. Creator is free: keep at least ${creatorMin} in your wallet, and convert at least one series every two months.`
       : !paid
       ? choice.id === 'collector'
         ? `No monthly price. Collector needs ${formatPrice({
             amountCents: membership.collectorMinWalletCents ?? 0,
             currency: 'PNY',
-          })} in your wallet, kept at all times. Miss the monthly NFT and Papolona buys one for you at its starting price; if your pennies can't cover it, they go to Papolona as a donation and you return to Explorer.${
+          })} in your wallet, kept at all times. Miss the NFT every two months and Papolona buys one for you at its starting price; if your pennies can't cover it, they go to Papolona as a donation and you return to Explorer.${
             membership.collectorLapsed
               ? ' You lost Collector before: rejoining also buys you one NFT now, at its auction starting price.'
               : ''
@@ -154,7 +157,9 @@ const MembershipPicker = ({
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${type.title}, ${
-                freeCreator(type) ? 'free to start' : membershipPrice(type)
+                type.id === 'creator'
+                  ? `free, keep ${creatorMin}`
+                  : membershipPrice(type)
               }${type.id === suggested ? ', suggested for you' : ''}${
                 type.id === current ? ', your membership' : ''
               }`}
@@ -168,8 +173,10 @@ const MembershipPicker = ({
                 {type.title}
               </Text>
               <Text style={[styles.tabPrice, on && styles.tabPriceOn]}>
-                {freeCreator(type)
-                  ? 'Free to start'
+                {type.id === 'creator'
+                  ? `${(membership.creatorMinWalletCents ?? 0).toLocaleString(
+                      'en-US',
+                    )} min`
                   : type.priceCents === 0
                   ? membershipPrice(type)
                   : formatPrice({
@@ -194,8 +201,8 @@ const MembershipPicker = ({
           </View>
           <View style={styles.priceBox}>
             <Text style={styles.price}>{amount}</Text>
-            {provisional ? (
-              <Text style={styles.per}>until your first Level 1 NFT</Text>
+            {choice.id === 'creator' ? (
+              <Text style={styles.per}>keep {creatorMin}</Text>
             ) : paid ? (
               <Text style={styles.per}>a month</Text>
             ) : null}

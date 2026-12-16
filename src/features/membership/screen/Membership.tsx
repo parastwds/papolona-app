@@ -279,9 +279,9 @@ const Membership = ({ navigation }: Props) => {
         {d.creatorStage === 'provisional' ? (
           <Section title="Become a full Creator">
             <Text style={styles.summary}>
-              Complete a Level 1 series and convert it into an NFT. That first
-              conversion makes you a full Creator: every level opens, you can
-              sell your NFTs, and the monthly price starts with it.
+              Convert a Level 1 series into an NFT. That first conversion makes
+              you a full Creator: every level opens and you can sell your NFTs.
+              Then convert at least one series every two months.
             </Text>
           </Section>
         ) : null}
