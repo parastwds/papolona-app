@@ -126,20 +126,38 @@ export const HeaderAction = ({
 export const SubSection = ({
   title,
   bleed,
+  prominent,
   children,
 }: {
   title?: string;
   bleed?: boolean;
+  // A main section of its screen: a larger serif heading over a short gold rule.
+  prominent?: boolean;
   children: React.ReactNode;
 }) => (
-  <View style={[styles.section, !bleed && styles.gutter]}>
+  <View
+    style={[
+      styles.section,
+      prominent && styles.sectionProminent,
+      !bleed && styles.gutter,
+    ]}
+  >
     {title ? (
-      <Text
-        accessibilityRole="header"
-        style={[styles.sectionTitle, bleed && styles.gutter]}
-      >
-        {title}
-      </Text>
+      prominent ? (
+        <View style={[styles.prominentHead, bleed && styles.gutter]}>
+          <Text accessibilityRole="header" style={styles.prominentTitle}>
+            {title}
+          </Text>
+          <View style={styles.prominentRule} />
+        </View>
+      ) : (
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, bleed && styles.gutter]}
+        >
+          {title}
+        </Text>
+      )
     ) : null}
     {children}
   </View>
@@ -299,6 +317,20 @@ const styles = StyleSheet.create({
   content: { paddingTop: hp(8), paddingBottom: hp(56) },
   gutter: { paddingHorizontal: GUTTER },
   section: { marginTop: hp(24) },
+  sectionProminent: { marginTop: hp(32) },
+  prominentHead: { marginBottom: hp(16) },
+  prominentTitle: {
+    color: SUB_COLORS.cream,
+    fontFamily: 'serif',
+    fontSize: font(24),
+  },
+  prominentRule: {
+    width: wp(36),
+    height: 2,
+    marginTop: hp(8),
+    borderRadius: 1,
+    backgroundColor: SUB_COLORS.gold,
+  },
   // More room above the subheading than below it, so it belongs to what follows.
   sectionTitle: {
     marginBottom: hp(6),

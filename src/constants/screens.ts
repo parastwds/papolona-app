@@ -23,7 +23,9 @@ export const SCREENS = {
   helpInformation: 'HelpInformation',
   // Profile: who pays, used for every payment.
   billingInfo: 'BillingInfo',
-  // Profile: the member's membership (and switching it) and their purchases (a placeholder for now).
+  // Profile: the member's membership (and switching it, its terms, Creative Investor).
+  myMembership: 'MyMembership',
+  // Profile: everything the member paid for.
   purchases: 'Purchases',
   // Profile: a gift to Papolona.
   donate: 'Donate',

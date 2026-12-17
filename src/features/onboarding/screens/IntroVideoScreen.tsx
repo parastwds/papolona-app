@@ -210,8 +210,9 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     marginBottom: 34,
   },
+  // Gold, like the other intro pages' titles.
   title: {
-    color: COLORS.paleGold,
+    color: COLORS.gold,
     fontFamily: 'serif',
     fontSize: 26,
     fontWeight: '400',

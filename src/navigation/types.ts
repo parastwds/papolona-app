@@ -36,6 +36,7 @@ export type RootStackParamList = {
   Wallet: undefined;
   Artwork: { id: string };
   ArtworkCreate: undefined;
+  MyMembership: undefined;
   Purchases: undefined;
   HelpInformation: undefined;
 

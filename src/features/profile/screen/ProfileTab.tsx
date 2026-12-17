@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import {
+  BadgeCheck,
   Bell,
   Camera,
   CircleHelp,
@@ -373,10 +374,16 @@ const ProfileTab = () => {
             />
             <View style={styles.menuDivider} />
             <AppMenuItem
-              title="Membership & purchases"
-              icon={ShoppingBag}
+              title="Membership"
+              icon={BadgeCheck}
               // Explorers can move up to Creator or Collector.
               badge={canUpgrade ? 'UPGRADE!' : undefined}
+              onPress={() => navigation.navigate(SCREENS.myMembership)}
+            />
+            <View style={styles.menuDivider} />
+            <AppMenuItem
+              title="Purchases"
+              icon={ShoppingBag}
               onPress={() => navigation.navigate(SCREENS.purchases)}
             />
             <View style={styles.menuDivider} />

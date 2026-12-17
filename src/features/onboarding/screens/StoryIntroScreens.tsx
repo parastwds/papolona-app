@@ -59,7 +59,7 @@ const OpeningScreen = ({ navigation }: OpeningProps) => (
     eyebrow={null}
     title="Papolona"
     titleImage={require('../../../../assets/papolona_wordmark_gold.webp')}
-    tagline="Exloring Your Intuition"
+    tagline="Exploring Your Intuition"
     stars
     raised
     content={[
@@ -564,16 +564,17 @@ const styles = StyleSheet.create({
   },
   tagline: {
     marginTop: 14,
-    color: COLORS.paleGold,
+    color: COLORS.gold,
     fontFamily: 'serif',
     fontSize: 19,
     lineHeight: 26,
     textAlign: 'center',
   },
-  // Centred and whitish, with air under it (the client's note); the text below stays left.
+  // Centred, with air under it (the client's note); gold like the opening wordmark. The text below
+  // stays left.
   title: {
     marginBottom: 10,
-    color: '#F6F1E1',
+    color: COLORS.gold,
     fontFamily: 'serif',
     fontSize: 26,
     fontWeight: '400',

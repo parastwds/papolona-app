@@ -29,6 +29,7 @@ import Wallet from '@/features/pennies/screen/Wallet';
 import ArtworkDetail from '@/features/art/screen/ArtworkDetail';
 import ArtworkCreate from '@/features/art/screen/ArtworkCreate';
 import Purchases from '@/features/profile/screen/Purchases';
+import MyMembership from '@/features/profile/screen/MyMembership';
 import HelpInformation from '@/features/profile/screen/settings/HelpInformation';
 
 // Discover
@@ -115,6 +116,7 @@ const AppNavigator: React.FC<AppNavigatorProps> = ({
       <Stack.Screen name={SCREENS.wallet} component={Wallet} />
       <Stack.Screen name={SCREENS.artwork} component={ArtworkDetail} />
       <Stack.Screen name={SCREENS.artworkCreate} component={ArtworkCreate} />
+      <Stack.Screen name={SCREENS.myMembership} component={MyMembership} />
       <Stack.Screen name={SCREENS.purchases} component={Purchases} />
       <Stack.Screen
         name={SCREENS.helpInformation}
