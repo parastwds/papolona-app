@@ -1,7 +1,7 @@
 import type { ProbationProgress } from '@/services/session';
 
 // The apprenticeship in words, the same on every screen: `singlesRequired`
-// Singles, then `twinsRequired` Twins (ideally within 28 days), the
+// Singles, then `twinsRequired` Twins (within 28 days, or back to zero), the
 // questionnaire, then a Level 1 series.
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -15,9 +15,7 @@ export const probationShort = (p: ProbationProgress) =>
 /** "Singles 4/10 · Twins 0/10", or the step after them: for one short line. */
 export const probationCompact = (p: ProbationProgress) => {
   if (p.stage === 'single' || p.stage === 'twin') {
-    return `Singles ${p.singlesDone}/${p.singlesRequired} · Twins ${
-      p.twinsDone
-    }/${p.twinsRequired}${p.practiceLate ? ' · past 28 days' : ''}`;
+    return `Singles ${p.singlesDone}/${p.singlesRequired} · Twins ${p.twinsDone}/${p.twinsRequired}`;
   }
   if (p.stage === 'level1' && p.current?.length === 3) {
     return `Level 1 · ${p.current.readingsDone} of 3 passed`;

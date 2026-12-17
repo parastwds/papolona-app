@@ -43,16 +43,12 @@ export function activeSummary(active: ActiveStatus, now = Date.now()) {
       warn: daysLeft <= SOON_DAYS,
     };
   }
-  const steps = [
-    !active.stoneOrdered && 'get the Sensitisation Package',
-    !(until > now) && 'convert an NFT',
-  ].filter(Boolean) as string[];
   const ended = Boolean(active.activeUntil) && until <= now;
   return {
     title: ended
       ? 'Your active membership has ended'
       : 'Become an active member',
-    text: `To sell, ${steps.join(' and ')}.`,
+    text: 'To sell, convert an NFT you made.',
     warn: ended,
   };
 }

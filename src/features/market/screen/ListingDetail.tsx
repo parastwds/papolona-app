@@ -19,7 +19,7 @@ import TabBackground from '@/components/TabBackground';
 import { SCREENS } from '@/constants/screens';
 import { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
-import { useListing } from '@/services/queries';
+import { useIsExplorer, useListing } from '@/services/queries';
 import { queryKeys } from '@/services/queryKeys';
 import { buyListing, cancelListing, placeBid } from '@/services/session';
 import ScreenHeader, { GOLD } from '@/features/artwork/component/ScreenHeader';
@@ -71,6 +71,8 @@ const ListingDetail = ({ navigation, route }: Props) => {
   const { id } = route.params;
   const queryClient = useQueryClient();
   const query = useListing(id);
+  // Explorers buy nothing from other members: they are told why.
+  const explorer = useIsExplorer();
   // A Dutch auction's price drops every few minutes: fetch it again when it does.
   const nextDropAt = query.data?.auction?.nextDropAt ?? null;
   useEffect(() => {
@@ -423,7 +425,14 @@ const ListingDetail = ({ navigation, route }: Props) => {
               />
             ) : null}
           </>
-        ) : auction && !auction.canBuy ? null : (
+        ) : auction && !auction.canBuy ? (
+          explorer && !listing.mine ? (
+            <Text style={[styles.body, styles.status]}>
+              Explorers can't buy other members' art. Upgrade to Creator or
+              Collector to buy.
+            </Text>
+          ) : null
+        ) : (
           <>
             {auctioning && isDutch ? (
               <Text style={[styles.body, styles.status]}>

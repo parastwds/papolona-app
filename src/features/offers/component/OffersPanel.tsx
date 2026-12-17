@@ -102,6 +102,12 @@ const OffersPanel = () => {
           {offer.series.reference ? ` ${offer.series.reference}` : ''}.
         </Text>
         {offer.message ? <Text style={styles.message}>“{offer.message}”</Text> : null}
+        {/* An investor's offer on a Level 1 not yet an NFT: accepted once its maker is a Creator and has converted it. */}
+        {!mine && !offer.series.convertedAt ? (
+          <Text style={styles.status}>
+            Upgrade to Creator and convert this Level 1 into an NFT to accept: Explorers can't profit from it.
+          </Text>
+        ) : null}
         {mine && offer.status !== 'pending' ? (
           <Text style={[styles.status, offer.status === 'accepted' && styles.statusOk]}>{STATUS[offer.status]}</Text>
         ) : null}

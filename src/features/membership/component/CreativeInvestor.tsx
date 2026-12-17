@@ -59,6 +59,12 @@ const CreativeInvestor = ({ status, onDonate }: Props) => {
   const money = (amountCents: number) =>
     formatPrice({ amountCents, currency: status.currency });
   const threshold = money(status.thresholdCents);
+  // The same amount either way: a gift, or Mark Dolamore original art.
+  const artThreshold = money(status.artThresholdCents ?? status.thresholdCents);
+  // Kept in pennies at all times (not the gift's currency).
+  const minimum = status.minWalletCents
+    ? `${status.minWalletCents.toLocaleString('en-US')} pennies`
+    : null;
   const progress = Math.min(1, status.donatedCents / status.thresholdCents);
   const valid = organisation.trim().length >= 2 && message.trim().length >= 20;
 
@@ -205,7 +211,8 @@ const CreativeInvestor = ({ status, onDonate }: Props) => {
           </Pressable>
           <Text style={styles.note}>
             Renew it before it ends by giving {threshold} again or buying Mark
-            Dolamore original art.
+            Dolamore original art worth {artThreshold}.
+            {minimum ? ` Keep at least ${minimum} in your wallet.` : ''}
           </Text>
         </View>
         {sheet}
@@ -218,10 +225,11 @@ const CreativeInvestor = ({ status, onDonate }: Props) => {
       <View style={styles.card}>
         <Text style={styles.intro}>
           The motivated upgrade: for {status.months} months everything in
-          Papolona is open to you, with no fee and no terms, and you have
-          priority for collaborating with Papolona, for example running the
-          Papolona experiment among your company’s executives or your
-          institution’s researchers. One person per company or institution.
+          Papolona is open to you, with no fee, and you have priority for
+          collaborating with Papolona, for example running the Papolona
+          experiment among your company’s executives or your institution’s
+          researchers. One person per company or institution.
+          {minimum ? ` You keep a minimum balance of ${minimum}.` : ''}
         </Text>
         <Text style={styles.either}>Either one of these is enough:</Text>
 
@@ -270,7 +278,7 @@ const CreativeInvestor = ({ status, onDonate }: Props) => {
           <View style={styles.flex}>
             <Text style={styles.wayTitle}>Buy Mark Dolamore original art</Text>
             <Text style={styles.wayText}>
-              An Enigma Prism original, or art worth {threshold} or more.
+              An Enigma Prism original, or art worth {artThreshold} or more.
             </Text>
           </View>
           <Text style={styles.link}>Ask</Text>

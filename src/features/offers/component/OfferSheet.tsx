@@ -143,9 +143,9 @@ const OfferSheet = ({
     return (
       <>
         <Text style={styles.text}>
-          Offer {ownerName} pennies for this NFT. Your offer holds the pennies
-          until they answer: if they accept, the NFT is yours; if they decline,
-          the pennies come back.
+          {nft.convertedAt
+            ? `Offer ${ownerName} pennies for this NFT. Your offer holds the pennies until they answer: if they accept, the NFT is yours; if they decline, the pennies come back.`
+            : `Offer ${ownerName} pennies to commercialise this Level 1 series. They are an Explorer: they can accept once they upgrade to Creator and convert it into an NFT. Your offer holds the pennies until they answer.`}
         </Text>
         <View style={styles.field}>
           <TextInput
@@ -196,7 +196,7 @@ const OfferSheet = ({
     <AppBottomModal visible onClose={onClose}>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={styles.title}>
-          {`${tierOf(nft).label} NFT by ${ownerName}`}
+          {`${tierOf(nft).label}${nft.convertedAt ? ' NFT' : ''} by ${ownerName}`}
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10}>
           <X size={22} color={CREAM} strokeWidth={1.8} />

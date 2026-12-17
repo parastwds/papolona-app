@@ -42,6 +42,8 @@ const StartSeries = ({ navigation }: Props) => {
       const series = await startSeries(selected.length);
       queryClient.setQueryData(queryKeys.seriesActive, series);
       queryClient.invalidateQueries({ queryKey: queryKeys.seriesList });
+      // A lapsed Creator may be one again with this series.
+      queryClient.invalidateQueries({ queryKey: queryKeys.membership });
       navigation.goBack();
     } catch (error) {
       setMessage(

@@ -29,10 +29,11 @@ type Props = {
 };
 
 /**
- * What a Creator or Collector must do to keep their membership, and their
- * wallet. Both keep a minimum balance; every two months a Collector buys a
- * member's NFT and a Creator converts a series. Missing it returns them to
- * Explorer, pennies kept. Nothing for Explorers (or provisional Creators).
+ * What a member must do to keep their membership, and their wallet. Every 30
+ * days an Explorer completes a Level 1, a Collector buys a member's NFT and a
+ * Creator converts a series; Creators and Collectors keep a minimum balance
+ * (a new Collector has 7 days to fund it). The last 3 days count down.
+ * Nothing for provisional Creators.
  */
 const MembershipTerms = ({ membership }: Props) => {
   const navigation =
@@ -46,22 +47,61 @@ const MembershipTerms = ({ membership }: Props) => {
   const isCollector = standing.type === 'collector';
   const shortCents = Math.max(0, (standing.minWalletCents ?? 0) - balance);
   const openWallet = () => navigation.navigate(SCREENS.wallet);
+  const days = standing.periodDays;
+  const daysLeft = (n: number) => `${n} day${n === 1 ? '' : 's'} left`;
+  // The last 3 days of a period count down.
+  const countdown =
+    standing.countdown != null ? (
+      <Text style={[styles.countdown, styles.warn]}>
+        {daysLeft(standing.countdown)}
+      </Text>
+    ) : null;
+
+  if (standing.type === 'explorer') {
+    return (
+      <View>
+        <Text style={[styles.due, !standing.met && styles.warn]}>
+          {standing.met
+            ? `Complete a Level 1 by ${formatDate(standing.dueBy ?? '')}`
+            : `Your Level 1 was due on ${formatDate(standing.dueBy ?? '')}`}
+        </Text>
+        {countdown}
+        <Text style={styles.text}>
+          {`As an Explorer you complete at least one Level 1 series every ${days} days. Each one completed starts ${days} new days.`}
+        </Text>
+      </View>
+    );
+  }
 
   if (isCollector) {
+    const fundLeft = standing.fundDaysLeft;
     return (
       <View>
         <Text style={styles.due}>
           {`Keep a minimum balance of ${money(standing.minWalletCents ?? 0)}`}
         </Text>
+        {fundLeft != null && standing.fundBy ? (
+          <Text
+            style={[
+              styles.text,
+              standing.fundCountdown != null ? styles.warn : styles.ok,
+            ]}
+          >
+            {`${daysLeft(fundLeft)} to fund it: top up by ${formatDate(
+              standing.fundBy,
+            )}, or you return to Explorer.`}
+          </Text>
+        ) : null}
         <Text style={[styles.text, !standing.met && styles.warn]}>
           {standing.awaitingListing
-            ? `Your month ended on ${formatDate(
+            ? `Your period ended on ${formatDate(
                 standing.dueBy ?? '',
               )}, but no NFT is in the Collectors’ auction: your deadline waits until one is.`
-            : `Every two months, buy a member's NFT${
+            : `Every ${days} days, buy a member's NFT${
                 standing.dueBy ? ` (next by ${formatDate(standing.dueBy)})` : ''
               }. If you don't, Papolona buys one for you at its auction starting price. If your pennies can't cover it while keeping the minimum, they go to Papolona as a donation and you return to Explorer.`}
         </Text>
+        {countdown}
 
         <View style={styles.wallet}>
           <Coins size={18} color={GOLD} strokeWidth={1.6} />
@@ -70,9 +110,9 @@ const MembershipTerms = ({ membership }: Props) => {
         </View>
         <Text style={[styles.text, shortCents ? styles.warn : styles.ok]}>
           {shortCents
-            ? `Add ${money(
-                shortCents,
-              )} to reach the minimum. Until then you can't buy.`
+            ? `Add ${money(shortCents)} to reach the minimum.${
+                fundLeft != null ? '' : " Until then you can't buy."
+              }`
             : 'Your wallet holds the minimum.'}
         </Text>
 
@@ -119,14 +159,16 @@ const MembershipTerms = ({ membership }: Props) => {
           ? `Review your membership by ${formatDate(standing.dueBy)}`
           : 'Review your membership'}
       </Text>
+      {countdown}
       <Text style={styles.text}>
-        {`Every two months, convert at least one series (Level 1, 2, 3 or 4) into an NFT, and keep at least ${money(
+        {`Every ${days} days, convert at least one series (Level 1, 2, 3 or 4) into an NFT, and keep at least ${money(
           standing.minWalletCents ?? 0,
         )} in your wallet.`}
       </Text>
       <Text style={styles.text}>
         If the period ends without a conversion, your membership reverts to
-        Explorer. You can review your membership at any time.
+        Explorer. To be a Creator again, start a new Level 1 or higher series
+        with the minimum in your wallet.
       </Text>
 
       <View style={styles.wallet}>
@@ -160,6 +202,7 @@ export default MembershipTerms;
 
 const styles = StyleSheet.create({
   due: { color: CREAM, fontFamily: 'serif', fontSize: font(19) },
+  countdown: { marginTop: hp(4), fontSize: font(15), fontWeight: '700' },
   warn: { color: WARN },
   ok: { color: GOLD },
   text: {

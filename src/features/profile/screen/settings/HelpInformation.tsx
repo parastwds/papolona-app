@@ -94,13 +94,14 @@ const HelpInformation = () => {
         <Topic title="Apprenticeship & publishing">
           <Text style={subText.body}>
             Every new account starts as an apprentice: {singles} Singles, then{' '}
-            {twins} Twins, ideally within 28 days. A Single is one reading, a
-            Twin two in a row, every reading approved for poetic coherence; a
-            failed reading starts its Single or Twin over. Then you answer the
-            questionnaire and complete a Level 1 series (three readings), and
-            choose your membership, which graduates you: your certificate comes
-            by email. A Creator starts provisional; converting a Level 1 series
-            into an NFT makes them a full Creator.
+            {twins} Twins, within 28 days: not done by then, they start again
+            from zero. After 60 days without a reading you are advised to start
+            again. A Single is one reading, a Twin two in a row, every reading
+            approved for poetic coherence; a failed reading starts its Single or
+            Twin over. Then you answer the questionnaire and complete a Level 1
+            series (three readings), and choose your membership, which graduates
+            you: your certificate comes by email. A Creator starts provisional;
+            converting a Level 1 series into an NFT makes them a full Creator.
           </Text>
           <Text style={subText.body}>
             Members may start a series of readings: Single (1) and Twin (2) for
@@ -134,25 +135,27 @@ const HelpInformation = () => {
         <RowDivider inset="gutter" />
         <Topic title="Memberships">
           <Text style={subText.body}>
-            Explorer: free after graduation. Unlimited Single, Twin and Level 1
-            readings. Explorers keep their emblems but cannot convert or sell
-            them; upgrade to Creator or Collector to do so.
+            Explorer: free after graduation. Single, Twin and Level 1 readings,
+            with at least one Level 1 completed every 30 days. Explorers keep
+            their emblems but cannot convert, sell or buy other members' art.
+            Investors can make offers on an Explorer's Level 1 series; the
+            Explorer profits once they upgrade to Creator.
           </Text>
           <Text style={subText.body}>
-            Creator: readings at every level. Creators convert their completed
-            series into certified NFTs and sell them through Papolona. A Creator
-            converts at least one series every two months.
+            Creator: keeps at least 5,000 pennies. Readings at every level once
+            full. Creators convert their completed series into certified NFTs
+            and sell them through Papolona, converting at least one series every
+            30 days.
           </Text>
           <Text style={subText.body}>
-            Collector: supports the ecosystem every two months, either by buying
-            a member's NFT and keeping a minimum wallet balance, or by paying
-            the Collector fee; or by buying art worth 10k or more in a 12-month
-            period, which covers that period. Readings are optional, at any
-            level.
+            Collector: keeps at least 100,000 pennies (7 days to fund it after
+            choosing Collector) and buys a member's NFT every 30 days, or
+            Papolona buys one for them. Practice readings are optional.
           </Text>
           <Text style={subText.body}>
-            A Creator or Collector who does not meet these terms within two
-            months returns to Explorer, and can upgrade again at any time.
+            A Creator or Collector who does not meet these terms returns to
+            Explorer. A former Creator is one again by starting a new Level 1 or
+            higher series with the minimum in their wallet.
           </Text>
         </Topic>
         <RowDivider inset="gutter" />

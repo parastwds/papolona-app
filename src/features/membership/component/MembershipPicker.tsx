@@ -122,23 +122,29 @@ const MembershipPicker = ({
   // What the button adds after the name.
   const buttonPrice =
     choice.id === 'creator' ? 'Free' : membershipPrice(choice);
-  // Creator has no price: a minimum balance, and conversions every two months.
+  // Creator has no price: a minimum balance, and a conversion every 30 days.
   const note =
     provisional && !unchanged
-      ? `Creator is free: keep at least ${creatorMin} in your wallet at all times. You start as a provisional Creator: Single, Twin and Level 1 readings. Converting a Level 1 series into an NFT makes you a full Creator: every level, converting and selling NFTs. Then convert at least one series every two months, or you return to Explorer.`
+      ? `Creator is free: keep at least ${creatorMin} in your wallet at all times. You start as a provisional Creator: Single, Twin and Level 1 readings. Converting a Level 1 series into an NFT makes you a full Creator: every level, converting and selling NFTs. Then convert at least one series every 30 days, or you return to Explorer.`
       : choice.id === 'creator' && !unchanged
-      ? `You were a full Creator before, so you return as one. Creator is free: keep at least ${creatorMin} in your wallet, and convert at least one series every two months.`
+      ? `You were a full Creator before, so you return as one. Creator is free: keep at least ${creatorMin} in your wallet, and convert at least one series every 30 days.`
       : !paid
       ? choice.id === 'collector'
         ? `No monthly price. Collector needs ${formatPrice({
             amountCents: membership.collectorMinWalletCents ?? 0,
             currency: 'PNY',
-          })} in your wallet, kept at all times. Miss the NFT every two months and Papolona buys one for you at its starting price; if your pennies can't cover it, they go to Papolona as a donation and you return to Explorer.${
+          })} in your wallet, kept at all times${
+            membership.collectorLapsed
+              ? ''
+              : `: you have ${
+                  membership.collectorFundGraceDays ?? 7
+                } days to fund it after choosing Collector`
+          }. Buy a member's NFT every 30 days, or Papolona buys one for you at its starting price; if your pennies can't cover it, they go to Papolona as a donation and you return to Explorer. Practice readings (Singles and Twins) are up to you.${
             membership.collectorLapsed
               ? ' You lost Collector before: rejoining also buys you one NFT now, at its auction starting price.'
               : ''
           }`
-        : 'Free: no monthly price and no terms to meet.'
+        : 'Free: no monthly price. Complete at least one Level 1 series every 30 days.'
       : mode === 'change' && !unchanged
       ? `Switching charges the first month (${membershipPrice(
           choice,

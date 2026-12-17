@@ -96,12 +96,17 @@ const MembershipSection = () => {
       <View>
         {data.allocated ? (
           <Text style={[subText.rowDescription, styles.lead]}>
-            {`You had not bought a member's NFT in the last two months, so Papolona bought one for you at its starting price, ${data.allocated.priceCents.toLocaleString(
+            {`You had not bought a member's NFT in the last 30 days, so Papolona bought one for you at its starting price, ${data.allocated.priceCents.toLocaleString(
               'en-US',
             )} pennies. It is in your Gallery.`}
           </Text>
         ) : null}
-        {data.demotedFrom ? (
+        {data.collectorUnfunded ? (
+          <Text style={[subText.rowDescription, styles.lead]}>
+            You did not reach the Collector minimum in time, so you are an
+            Explorer again. Your pennies are still yours.
+          </Text>
+        ) : data.demotedFrom ? (
           <Text style={[subText.rowDescription, styles.lead]}>
             {`Your ${
               data.membershipTypes?.find(t => t.id === data.demotedFrom)
@@ -113,6 +118,14 @@ const MembershipSection = () => {
                   )} pennies went to Papolona as a donation.`
                 : ''
             } You can choose it again at any time.`}
+          </Text>
+        ) : null}
+        {/* A former full Creator: a new Level 1 or higher series brings it back. */}
+        {data.creatorLapsed ? (
+          <Text style={[subText.rowDescription, styles.lead]}>
+            {`You were a full Creator. Start a new Level 1 or higher series with at least ${(
+              data.creatorMinWalletCents ?? 0
+            ).toLocaleString('en-US')} pennies in your wallet to be one again.`}
           </Text>
         ) : null}
         <View style={[styles.box, styles.row]}>

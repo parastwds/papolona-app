@@ -145,6 +145,8 @@ const SeriesBox = ({ startLocked = false }: Props) => {
       const series = await startSeries(choice.length);
       queryClient.setQueryData(queryKeys.seriesActive, series);
       queryClient.invalidateQueries({ queryKey: queryKeys.seriesList });
+      // A lapsed Creator may be one again with this series.
+      queryClient.invalidateQueries({ queryKey: queryKeys.membership });
       setSelected(null);
     } catch (error) {
       setMessage(

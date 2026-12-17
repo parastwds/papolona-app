@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, ChevronRight } from 'lucide-react-native';
 
 import { font, hp, wp } from '@/utils/responsive';
@@ -8,7 +9,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SCREENS } from '@/constants/screens';
 import type { RootStackParamList } from '@/navigation/types';
-import type { ProbationProgress } from '@/services/session';
+import { queryKeys } from '@/services/queryKeys';
+import { restartProbation, type ProbationProgress } from '@/services/session';
 import { probationNext, probationRule, probationShort } from '../probation';
 
 interface MembershipProgressProps {
@@ -67,10 +69,13 @@ export const ApprenticeshipBars = ({ data }: { data: ProbationProgress }) => (
   </View>
 );
 
+const DAY = 24 * 60 * 60 * 1000;
+
 /**
  * How far a new user is towards membership: 10 Singles, then 10 Twins (within
- * 28 days), then the questionnaire. Each step leads where it is done; then to
- * choosing a membership.
+ * 28 days, or back to zero), then the questionnaire. Each step leads where it
+ * is done; then to choosing a membership. After 60 days without a reading,
+ * they are advised to start again (a button does it).
  * Members see the series card instead (see Home). Hidden while it can't load.
  */
 const MembershipProgress = ({
@@ -80,7 +85,20 @@ const MembershipProgress = ({
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { data } = useProbation();
+  const queryClient = useQueryClient();
+  const [restarting, setRestarting] = useState(false);
   if (!data || data.status === 'member') return null;
+
+  const restart = async () => {
+    setRestarting(true);
+    try {
+      queryClient.setQueryData(queryKeys.probation, await restartProbation());
+    } catch {
+      // Left as it was: the card still offers it.
+    } finally {
+      setRestarting(false);
+    }
+  };
 
   const { complete, stage } = data;
   const practice = stage === 'single' || stage === 'twin';
@@ -119,6 +137,7 @@ const MembershipProgress = ({
       </View>
 
       {practice ? <ApprenticeshipBars data={data} /> : null}
+      {practice ? <Deadline data={data} /> : null}
 
       <Text style={styles.text}>
         {complete
@@ -128,14 +147,52 @@ const MembershipProgress = ({
               data,
             )}.`
           : probationNext(data)}
-        {data.practiceLate ? ' You are past the 28 days: keep going.' : ''}
       </Text>
+      {data.restarted ? (
+        <Text style={[styles.text, styles.warn]}>
+          {`Your ${data.practiceDays} days ran out, so your apprenticeship started again from zero.`}
+        </Text>
+      ) : null}
+      {data.restartAdvised ? (
+        <View style={styles.advice}>
+          <Text style={[styles.text, styles.warn]}>
+            {`You have not made a reading in ${data.inactiveDays} days. We advise returning to the start of your apprenticeship.`}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={restarting}
+            onPress={restart}
+            style={({ pressed }) => [
+              styles.actionButton,
+              (pressed || restarting) && styles.pressed,
+            ]}
+          >
+            <Text style={styles.actionText}>
+              {restarting ? 'Starting again…' : 'Start again'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       {action ? (
         <View style={styles.actionButton}>
           <Text style={styles.actionText}>{action}</Text>
         </View>
       ) : null}
     </Pressable>
+  );
+};
+
+/** "Finish by 14 January: 9 days left, or start again from zero." */
+const Deadline = ({ data }: { data: ProbationProgress }) => {
+  const ends = new Date(data.practiceEndsAt);
+  const left = Math.max(0, Math.ceil((ends.getTime() - Date.now()) / DAY));
+  const date = ends.toLocaleDateString([], { day: 'numeric', month: 'long' });
+  return (
+    <Text style={[styles.text, left <= 3 && styles.warn]}>
+      {`Finish your Singles and Twins by ${date}: ${left} day${
+        left === 1 ? '' : 's'
+      } left, or they start again from zero.`}
+    </Text>
   );
 };
 
@@ -186,4 +243,6 @@ const styles = StyleSheet.create({
     fontSize: font(14),
     lineHeight: font(21),
   },
+  warn: { color: '#E2A09A' },
+  advice: { marginTop: hp(2) },
 });

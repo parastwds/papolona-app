@@ -17,7 +17,7 @@ import TabBackground from '@/components/TabBackground';
 import { SCREENS } from '@/constants/screens';
 import type { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
-import { useMemberProfile } from '@/services/queries';
+import { useIsExplorer, useMemberProfile } from '@/services/queries';
 import { queryKeys } from '@/services/queryKeys';
 import {
   blockMember,
@@ -58,6 +58,8 @@ const MemberProfile = ({ navigation, route }: Props) => {
   const { userId, name } = route.params;
   const queryClient = useQueryClient();
   const query = useMemberProfile(userId);
+  // Explorers make no offers.
+  const explorer = useIsExplorer();
   const tileWidth = useEmblemTileWidth();
   const [composing, setComposing] = useState(false);
   // The NFT of theirs the viewer is making an offer on.
@@ -145,15 +147,18 @@ const MemberProfile = ({ navigation, route }: Props) => {
   const renderEmblem = (p: Profile, s: NftSeries) => {
     const self = p.access === 'self';
     const nft = !!s.convertedAt;
+    // An Explorer's Level 1, open to an investor's offer before it is an NFT.
+    const commission = !nft && !!p.commissionable?.some(c => c.id === s.id);
     const protectedUntil = s.protectedUntil ? new Date(s.protectedUntil) : null;
     const open = !!protectedUntil && protectedUntil <= new Date();
-    const note = nft
+    const note =
+      nft || commission
       ? p.myOffers?.[s.id]
         ? // Short, to fit under a tile three across.
           `Offered ${p.myOffers[s.id].amount.toLocaleString('en')}`
         : s.listing
         ? 'For sale'
-        : self
+        : self || explorer
         ? 'NFT'
         : 'Make an offer'
       : open
@@ -166,7 +171,8 @@ const MemberProfile = ({ navigation, route }: Props) => {
     const onPress = () => {
       if (self) navigation.navigate(SCREENS.seriesDetail, { seriesId: s.id });
       else if (nft && s.listing) navigation.navigate(SCREENS.listing, { id: s.listing.id });
-      else if (nft) setOfferFor(s);
+      else if ((nft || commission) && !explorer) setOfferFor(s);
+      else if (nft) return;
       else navigation.navigate(SCREENS.adoption, { seriesId: s.id });
     };
     return (

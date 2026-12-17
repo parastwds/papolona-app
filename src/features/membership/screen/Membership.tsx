@@ -20,7 +20,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe,
-  Gem,
   Grid3x3,
   NotebookPen,
   ShieldCheck,
@@ -214,6 +213,8 @@ const Membership = ({ navigation }: Props) => {
             ? `Every part of Papolona is open to you until ${formatDate(
                 investor.until!,
               )}, with priority for collaborations.`
+            : d.collectorUnfunded
+            ? 'You did not reach the Collector minimum in time, so you are an Explorer again. Your pennies are still yours.'
             : d.demotedFrom
             ? `Your ${
                 d.membershipTypes?.find(t => t.id === d.demotedFrom)?.title ??
@@ -224,7 +225,13 @@ const Membership = ({ navigation }: Props) => {
                       'en-US',
                     )} pennies went to Papolona as a donation.`
                   : ''
-              } You are an Explorer again, and can review your membership at any time.`
+              } You are an Explorer again, and can review your membership at any time.${
+                d.creatorLapsed
+                  ? ' Start a new Level 1 or higher series with the minimum in your wallet to be a Creator again.'
+                  : ''
+              }`
+            : d.creatorLapsed
+            ? 'You were a full Creator. Start a new Level 1 or higher series with the minimum in your wallet to be one again.'
             : d.memberSince
             ? `Member since ${formatDate(d.memberSince)}`
             : undefined,
@@ -281,7 +288,7 @@ const Membership = ({ navigation }: Props) => {
             <Text style={styles.summary}>
               Convert a Level 1 series into an NFT. That first conversion makes
               you a full Creator: every level opens and you can sell your NFTs.
-              Then convert at least one series every two months.
+              Then convert at least one series every 30 days.
             </Text>
           </Section>
         ) : null}
@@ -308,25 +315,7 @@ const Membership = ({ navigation }: Props) => {
               {summary.title}
             </Text>
             <View style={styles.steps}>
-              {/* Selling needs the package once, as well as a recent conversion. */}
-              <Step
-                Icon={Gem}
-                done={active.stoneOrdered}
-                title="The Sensitisation Package"
-                text={
-                  active.stoneOrdered
-                    ? 'Done. You have your package.'
-                    : 'Bought once. Open it on the marketplace.'
-                }
-                onPress={
-                  active.stoneOrdered
-                    ? undefined
-                    : () =>
-                        navigation.navigate(SCREENS.packageDetail, {
-                          id: 'stone_triptych',
-                        })
-                }
-              />
+              {/* Selling needs a recent conversion of an NFT they made. */}
               <Step
                 Icon={ShieldCheck}
                 done={converting}
@@ -374,8 +363,7 @@ const Membership = ({ navigation }: Props) => {
         <IncludedGrid />
       </Section>
       <Text style={styles.footnote}>
-        Then receive the Sensitisation Package and convert an emblem into an NFT
-        every 60 days to stay an active member.
+        Convert an NFT you made to become an active member and sell.
       </Text>
     </>
   );

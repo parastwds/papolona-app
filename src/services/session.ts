@@ -404,11 +404,18 @@ export type ProbationProgress = {
   singlesRequired: number;
   twinsDone: number;
   twinsRequired: number;
-  // The 28 days are a target: past practiceEndsAt with the Singles and Twins
-  // unfinished, practiceLate is true (nothing resets).
+  // The Singles and Twins must be done within practiceDays (28) of
+  // practiceStartedAt: past practiceEndsAt unfinished, they start again from
+  // zero (restarted is true on the call that did it). practiceLate is always
+  // false now.
   practiceDays: number;
+  practiceStartedAt?: string;
   practiceEndsAt: string;
   practiceLate: boolean;
+  restarted?: boolean;
+  // Days since their last reading; after 60 they are advised to start again.
+  inactiveDays?: number;
+  restartAdvised?: boolean;
   questionnaireDone: boolean;
   // A Level 1 series completed: the apprenticeship's last step.
   level1Done?: boolean;
@@ -427,6 +434,16 @@ export type ProbationProgress = {
 
 export function fetchProbation() {
   return authenticatedRequest<ProbationProgress>('/users/me/probation');
+}
+
+/** Starts the apprenticeship again from zero (advised after a long inactivity). */
+export function restartProbation() {
+  return authenticatedRequest<ProbationProgress>(
+    '/users/me/probation/restart',
+    {
+      method: 'POST',
+    },
+  );
 }
 
 export type Price = { amountCents: number; currency: string };
@@ -457,7 +474,8 @@ export type Membership = {
   allowedSeriesLengths?: number[];
   // False for Explorers: they cannot convert emblems into NFTs or sell.
   canProfit?: boolean;
-  // False for Collectors (unless Creative Investors): their membership is for buying NFTs, not reading.
+  // True for everyone now: a Collector's readings are practice (Singles and
+  // Twins, see allowedSeriesLengths).
   canRead?: boolean;
   // What a Creator or Collector must do each period to keep their membership.
   standing?: Standing;
@@ -473,6 +491,14 @@ export type Membership = {
   forfeitedCents?: number;
   // Lost Collector before: rejoining buys one NFT at once, at its starting price.
   collectorLapsed?: boolean;
+  // Set once: a Collector who did not fund the minimum in time is an Explorer again.
+  collectorUnfunded?: boolean;
+  // A Collector still funding the minimum: until when, and the days left.
+  collectorGrace?: { fundBy: string; daysLeft: number } | null;
+  collectorFundGraceDays?: number;
+  // A full Creator moved back to Explorer: a new Level 1 or higher series,
+  // with the minimum balance, makes them a Creator again.
+  creatorLapsed?: boolean;
   // The user's Papolona pennies (currency PNY).
   wallet?: { balanceCents: number; currency: string };
   // 'provisional' until a Creator's first Level 1 conversion, then 'full'; null otherwise.
@@ -513,6 +539,10 @@ export type CreativeInvestorStatus = {
   active: boolean;
   until: string | null;
   thresholdCents: number;
+  // Mark Dolamore original art worth this much makes one too (same amount).
+  artThresholdCents?: number;
+  // The pennies a Creative Investor keeps at all times.
+  minWalletCents?: number;
   donatedCents: number;
   currency: string;
   months: number;
@@ -712,8 +742,9 @@ export async function joinMembership(type: MembershipTypeId) {
 }
 
 /** Chooses or changes a member's membership (first month of a paid one charged, demo). */
-// A Creator or Collector keeps their membership by meeting its terms within each period (two months);
-// otherwise they return to Explorer. Explorers have no terms (required: false).
+// Each membership keeps its terms within each period (30 days): an Explorer
+// completes a Level 1, a Creator converts a series, a Collector buys an NFT.
+// A Creator or Collector who misses it returns to Explorer.
 export type Standing = {
   required: boolean;
   type: MembershipTypeId | null;
@@ -721,6 +752,15 @@ export type Standing = {
   // When the current period ends unless a new qualifying step is taken.
   dueBy: string | null;
   periodDays: number;
+  // Days left, in the period's last 3 days; null before them.
+  countdown?: number | null;
+  // Explorer
+  lastLevel1At?: string | null;
+  // Collector who chose it without the minimum: until when they have to fund
+  // it, the days left, and those days in the last 3 (else null).
+  fundBy?: string | null;
+  fundDaysLeft?: number | null;
+  fundCountdown?: number | null;
   walletCents?: number;
   currency?: string;
   // Creator
@@ -1893,6 +1933,9 @@ export type MemberProfile = {
   }[];
   // Their NFTs (public, also among emblems).
   nfts?: NftSeries[];
+  // An Explorer's completed Level 1 series, open to an investor's offer (a
+  // Collector's or a Creative Investor's) before it is an NFT.
+  commissionable?: NftSeries[];
   // The viewer's own offers waiting on these NFTs: { [seriesId]: { id, amount } }.
   myOffers?: Record<string, { id: string; amount: number }>;
   // A Creator's own art for sale as editions: public, anyone can buy.

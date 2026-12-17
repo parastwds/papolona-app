@@ -131,6 +131,12 @@ export function useMembership(enabled = true) {
   return useQuery({ ...membershipQuery, enabled });
 }
 
+/** An Explorer (not a Creative Investor): buys nothing from other members. */
+export function useIsExplorer() {
+  const { data } = useMembership();
+  return data?.membershipType === 'explorer' && !data?.creativeInvestor?.active;
+}
+
 // Papolona pennies: the balance, the daily bonus, what things cost and the packs.
 export function useWallet(enabled = true) {
   useRefetchOnScreenFocus(queryKeys.wallet);

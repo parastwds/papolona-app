@@ -8,7 +8,7 @@ import AppButton from '@/components/AppButton';
 import { SCREENS } from '@/constants/screens';
 import type { RootStackParamList } from '@/navigation/types';
 import { getErrorMessage } from '@/services/api';
-import { useArtwork } from '@/services/queries';
+import { useArtwork, useIsExplorer } from '@/services/queries';
 import { queryKeys } from '@/services/queryKeys';
 import { buyArtEdition, formatPennies, withdrawArtwork } from '@/services/session';
 import PennyBalance from '@/features/pennies/component/PennyBalance';
@@ -26,6 +26,7 @@ const ArtworkDetail = ({ navigation, route }: Props) => {
   const { id } = route.params;
   const queryClient = useQueryClient();
   const query = useArtwork(id);
+  const explorer = useIsExplorer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [bought, setBought] = useState<number | null>(null);
@@ -122,6 +123,10 @@ const ArtworkDetail = ({ navigation, route }: Props) => {
               />
             </>
           ) : null
+        ) : open && explorer ? (
+          <Text style={[subText.note, styles.gap]}>
+            Explorers can't buy other members' art. Upgrade to Creator or Collector to buy an edition.
+          </Text>
         ) : open ? (
           <>
             <PennyBalance needed={a.priceCents} />

@@ -618,17 +618,13 @@ ${text}`
       setQuestion('');
       setClue(reading);
     } catch (error) {
-      // The last clue still waits for its interpretation, or the six in twelve
-      // hours are used: show where things stand again.
+      // The last clue still waits for its interpretation: show where things
+      // stand again.
       if (
         error instanceof ApiRequestError &&
-        (error.code === 'INTERPRET_FIRST' || error.code === 'READING_LIMIT')
+        error.code === 'INTERPRET_FIRST'
       ) {
         clueStatus.refetch();
-      }
-      if (error instanceof ApiRequestError && error.code === 'READING_LIMIT') {
-        setDrawError(null);
-        return;
       }
       // Under START, where the member is looking; nothing was charged.
       setDrawError({
@@ -1256,10 +1252,8 @@ ${text}`
         </Pressable>
       );
     }
-    // Six clues in twelve hours: the next opens at limit.nextAt.
-    const limit = clueStatus.data?.limit;
-    const limitReached = !!limit && limit.remaining <= 0 && !!limit.nextAt;
-    const canDraw = !isGeneratingClue && !limitReached;
+    // No limit on readings.
+    const canDraw = !isGeneratingClue;
     const needsQuestionnaire =
       probation.data?.status === 'probation' &&
       probation.data.stage === 'questionnaire';
@@ -1283,16 +1277,6 @@ ${text}`
               have {formatPennies(wallet.data.balance)}
             </Text>
           </Pressable>
-        ) : null}
-        {limitReached ? (
-          <Text style={styles.pennyHintText}>
-            {`${limit.max} readings in ${
-              limit.periodHours
-            } hours · next at ${new Date(limit.nextAt!).toLocaleTimeString([], {
-              hour: 'numeric',
-              minute: '2-digit',
-            })}`}
-          </Text>
         ) : null}
         {/* One field and one button: the field grows as the question is typed. */}
         <View style={styles.askRow}>
